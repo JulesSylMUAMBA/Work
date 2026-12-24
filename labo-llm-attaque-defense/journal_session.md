@@ -10,3 +10,8 @@
 - Action : nouvelle tentative de git push, puis vérification de origin/main.
 - Résultat : commit 104418d présent sur origin/main ; le blocage de publication noté à 19:22 est levé.
 - Décision/point en attente : solde réel de la console Anthropic et choix de la première tâche, inchangés.
+
+## 2026-12-24 19:48 — Budget clarifié
+- Contexte : vérification du solde réel dans la console Anthropic.
+- Résultat : ancienne clé ~11,55 $ restants, clé active ~86,16 $ restants (estimation). Budget disponible pour la suite : ~86 $.
+- Décision/point en attente : choix de la première tâche (variante C, Mistral, REPORT_EN.md) toujours à trancher.

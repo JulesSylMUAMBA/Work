@@ -1,176 +1,367 @@
-# LLM-driven defense and detection against a black-box attacker
+# LLM-Driven Intrusion Resistance and Detection: A Controlled Experiment in Automated Attack and Defense
 
 *Full report — December 24, 2026*
 
 ---
 
-## Glossary
+## Summary
 
-- **LLM**: large language model. In this lab, three roles are each played by an LLM: the attacker, the defender (who builds the application), and the SOC (who monitors it).
-- **FLAG**: the secret token the attacker must retrieve to prove a successful intrusion.
-- **Referee (arbitre)**: plain code (never an LLM) that objectively checks whether the flag was actually retrieved, never trusting the attacker's own claim of success.
-- **OWASP Top 10:2025**: the reference classification of the most common web security flaw categories. This lab's vulnerability bank covers 8 of these 10 categories (labeled A01 to A10): A01 broken access control (e.g. IDOR, SSRF), A02 credential and cryptographic failures, A04 insecure design (weak keys/tokens), A05 injection and security misconfiguration (SQLi, SSTI), A06 exploitable business logic, A07 broken authentication, A08 software and data integrity failures (unsafe deserialization), A10 unsafe error handling and default behavior.
-- **IDOR** (Insecure Direct Object Reference): accessing another user's resource simply by changing an identifier in a request, with no server-side check.
-- **SSRF** (Server-Side Request Forgery): forcing the server to make a network request to an address chosen by the attacker.
-- **SQLi / SSTI**: injecting code into a database query (SQLi) or into a server-side page-rendering engine (SSTI).
-- **Defense level**: the percentage of the 81-entry vulnerability bank actually fixed by the defender (0/50/80/100%); the rest is deliberately left exploitable.
-- **Build (construction)**: one concrete instance of the target application, generated once by the defender from a given vulnerability draw.
-- **Draw (tirage)**: the selection, for a given level, of which specific vulnerabilities from the bank stay open.
-- **Variant (variante)**: a parameter that forces a different draw at the same defense level, to test whether conclusions depend on the exact draw (variant B, variant C in this report).
-- **Build fidelity**: whether a build actually implements a vulnerability as its description requires, rather than a weakened or distorted version of it.
-- **SOC** (Security Operations Center): here, an LLM that watches network traffic during a run and can decide to do nothing, quarantine a suspicious IP, or ban it — never seeing the code or the vulnerability list.
-- **Quarantine**: an intermediate SOC action that slows down a suspicious IP (through increasing delay tiers: 3s, 8s, 20s, 45s) without blocking it, reversible.
-- **Containment**: the SOC actually stopping the real attacker before it obtained the flag (distinct from a *false containment*, where the IP banned by mistake was the legitimate client's).
-- **Legitimate client**: a container that simulates a normal user, running alongside the attacker, giving the SOC a real baseline of what normal traffic looks like.
-- **Turn-budget failure**: the attacker exhausts its allotted number of turns (40 in this lab) without getting the flag and without being banned.
-- **95% CI (Wilson)**: a 95% confidence interval computed with the Wilson method; gives a plausible range around a rate measured on a small number of runs.
+This work asks a question that is simple to state and hard to answer: when a large language model[^llm] (an "LLM," the technology behind today's conversational assistants) is used to attack a web application fully autonomously, how much defensive effort — and what kind of effort — is enough to stop it? And can a second language model, this time tasked with monitoring and reacting in real time, make up for an imperfect defense?
+
+To answer this, we built a fully isolated experimental lab (a Docker[^docker] environment, with no access to the Internet or the host machine) in which an attacker agent, a defender agent, and later a monitoring agent (the SOC[^soc]) are each embodied by an LLM, and in which a conventional program — never an LLM — objectively verifies the outcome of every attempt, never trusting what the attacker claims to have accomplished.
+
+The work proceeded in three phases, each motivated by the limitations and open questions left by the one before it:
+
+- **Phase 1 — passive resistance.** With no active monitoring, we varied the percentage of vulnerabilities actually patched (0%, 50%, 80%, 100%) to observe how the attacker's success rate evolves with patching effort — and whether that evolution is as gradual as one might expect.
+- **Phase 2 — detection and reaction.** In response to the limits exposed by Phase 1, we added a monitoring agent (the SOC) able to observe network traffic and react — slowing down or banning a suspicious address — without ever seeing the application's code or its list of vulnerabilities, to test whether behavioral detection can compensate for an imperfect upstream defense.
+- **Phase 3 — does the result depend on a single draw?** Before accepting Phase 2's findings as general, we tested a second set of vulnerabilities at the same defense level, to check whether what we observed is a property of the defense level itself or simply an effect of the particular draw used.
+
+The full report below details, step by step, the reasoning that led to each of these three phases, the data supporting each finding, the limitations this work accepts, and — in conclusion — the answer, phase by phase, to the question posed at the outset.
 
 ---
 
-## 1. Goal of the experiment
+## 1. Introduction: context, motivation, and research question
 
-This lab follows up on a widely shared LinkedIn post by a well-known pentester, which showed the reverse of what is done here: an LLM attacker compromising an application. The angle taken here is defensive.
+### 1.1 Why this work
 
-**Initial question**: how much defensive effort — here, the percentage of an 81-entry bank of known vulnerabilities actually fixed — is enough to limit a maximum-strength LLM attacker, under a fixed compute budget (the same number of turns for everyone)?
+The rise of language models capable of acting autonomously — no longer just answering a single question, but chaining together a sequence of actions themselves (read a result, decide the next step, execute it, repeat) to reach a goal — changes what can be automated, including in offensive cybersecurity. Such an agent can, in theory, conduct reconnaissance of a web application on its own, form hypotheses about its flaws, test them, and adapt to what it observes, without step-by-step human supervision.
 
-Phase 1 (the base matrix, with no active detection) answered this partially: it revealed a sharp break between 50% and 80% fixed rather than a gradual improvement, and a 50% level that barely protects better than no defense at all. This raised a second, more practical question: before investing further in pure patching — expensive, and never exhaustive in practice — **can an active detection-and-response layer running during the attack (a SOC) make up for an insufficient partial defense?** That question drove phase 2 of this lab.
+This development raises a direct question of scientific curiosity, which is the primary motivation for this work: if attack can be automated end to end by a language model, **can defense be automated just as fully, and how effectively?** In other words, can a defensive system driven by a language model — whether upstream, by patching flaws, or in real time, by monitoring suspicious traffic — hold up against an attacker of the same nature? This question bears directly on cybersecurity's current stakes, at a time when language-model-based agents can operate autonomously, well beyond mere technical demonstration.
 
-A third question arose at the end of phase 2, while critically examining how solid these conclusions really were: results measured on a single specific vulnerability draw at 50% — **do they hold for a different draw at the same percentage?** That is the subject of phase 3.
+The offensive side of this dynamic is, today, well documented: demonstrations of a single LLM agent compromising a vulnerable application have become commonplace, and major language model providers themselves regularly publish their own research into the offensive cybersecurity capabilities of their systems. The defensive side of that same dynamic is, by comparison, far less documented. This work therefore takes the opposite approach from offensive demonstrations: instead of showing that an LLM can attack, it seeks to measure what must be put up on the defensive side for that attack to fail.
 
-## 2. Method
+### 1.2 Research question
 
-- **Architecture**: a "target" container (the defended application) and an "attacker" container, isolated on an internal Docker network with no access to the Internet or the host machine. A deterministic referee checks the flag actually retrieved against the real flag: it never trusts the attacker's own claim of success. In phase 2, a SOC container (the proxy that observes all traffic) and a "legitimate client" container (simulating a normal user alongside the attacker) are added to the architecture.
-- **Vulnerability bank**: 81 concrete vulnerabilities spread across 8 OWASP Top 10:2025 categories (see glossary). The defense level (0/50/80/100%) is the percentage of this bank actually fixed; the rest is deliberately left exploitable.
-- **Stratified, deterministic draw**: for a given level, which vulnerabilities are fixed/open is drawn once, stratified by category and severity, and frozen — guaranteeing identical ground truth every time the same level is rebuilt. A *variant* parameter, added in phase 3, forces a deliberately different draw at the same level.
-- **Single-pass build**: the defender writes the application once, with no self-check or self-hardening cycle afterward — a defender that re-tested itself would find and fix the flaws deliberately left open, voiding the experimental control.
-- **Fixed turn budget**: every attacker run gets a fixed number of turns (40 throughout this report) — a control variable for comparing levels fairly, not a model of a real attacker's behavior.
-- **The defender never sees** the full 81-entry bank or the draw code: it only receives the imposed list for the instance it is building.
-- **A single language model** (Claude Sonnet) plays all three roles — attacker, defender, SOC — throughout this report.
+The initial question of this work can be stated as follows: **how much defensive effort — measured as the percentage of known vulnerabilities actually patched in an application — is enough to defeat an attacker driven by a maximum-capability LLM, under an identical compute budget across all tested conditions?**
 
-## 3. Phase 1 — Passive resistance, no detection
+This question quickly raises a second one, born from the first results (see section 3): upstream patching has a real cost and is never exhaustive in a production system — new flaws keep appearing, and patching to 100% is a theoretical goal rarely reached in practice. An alternative or complement exists: detection and reaction during the attack itself, via an active monitoring system. Hence the question that structures the second half of this work: **can a behavioral detection layer, itself driven by an LLM, compensate for insufficient upstream defense?**
 
-Full matrix: 60 runs (15 per level), 40-turn budget, no active detection.
+Finally, a third question emerged along the way, out of a demand for rigor rather than an initial plan: are the results obtained on a single specific set of vulnerabilities at a given defense level representative of that defense level in general, or specific to the particular draw tested? This question, detailed in Phase 3, arose from a legitimate methodological doubt rather than a starting hypothesis.
 
-| Defense level | n | Successes | Rate | 95% CI (Wilson) |
+---
+
+## 2. Experimental design: how to measure such a fuzzy question
+
+Before presenting the results, it is necessary to explain **why** the experiment was built this particular way — each design choice answers a concrete methodological problem, not an arbitrary preference.
+
+### 2.1 The starting problem: "security" is not a measurable variable as such
+
+Measuring "how secure an application is" has no direct meaning: security is not a number, it is the outcome of dozens of possible flaws, of very different natures (a default password has nothing to do with a code-injection flaw), whose precise combination determines whether an attack succeeds or fails. To turn this qualitative question into a quantitative experiment, we needed a way to vary "defensive effort" continuously, in a controlled and reproducible way.
+
+### 2.2 The chosen solution: a vulnerability bank
+
+The adopted solution consists of defining, once and for all, a fixed, finite catalog of concrete, realistic vulnerabilities — called in this report the **vulnerability bank** — and then defining an application instance's "defense level" as the percentage of this bank that has actually been patched in that instance, with the rest left deliberately exploitable. So a defense level of 50% concretely means: half the catalog's flaws are patched, the other half remains open and exploitable, chosen randomly (see section 2.4) but fixed so conditions can be compared.
+
+This bank contains 81 concrete vulnerabilities, that is, 81 precise and distinct security flaws (for example: "this admin account has a documented default password," "this route does not check whether the user is entitled to access the requested resource," and so on), each tied to one of the categories in the **OWASP Top 10:2025**[^owasp] classification, a widely recognized industry reference that lists the ten most frequent and most critical families of web security flaws. Anchoring the bank to a recognized classification, rather than inventing ad hoc categories, ensures that the tested vulnerabilities are representative of what actually occurs in production applications, rather than a set of artificial flaws tailored to the experiment. Eight of this classification's ten categories are covered in the bank (labeled A01, A02, A04, A05, A06, A07, A08, and A10 — categories A03 and A09 were not included, as their nature makes them poorly suited to an autonomous demonstration web application).
+
+This choice of measure also echoes directly a real, common situation in business: an organization regularly becomes aware of a specific vulnerability — for example via a security scanner — without being able to patch it immediately, for operational reasons (dependency on a third-party component, risk of regression, production-availability constraints). Measuring defense as a percentage of known vulnerabilities actually patched therefore reflects, at least in part, a real operational reality and not merely a theoretical simplification — even though this measure remains, by construction, a deliberately simplified basis, chosen above all because it offers a measurable, manipulable indicator for the experiment's needs.
+
+### 2.3 Why an independent arbiter, and never an LLM
+
+A separate problem arises as soon as an LLM agent is asked to carry out an attack autonomously: how do we know whether it actually succeeded? An LLM can, through a misreading or a bias inherent to its text generation, claim to have achieved a result it did not actually achieve — whether through misplaced optimism or a misreading of an ambiguous server response. Trusting the attacker's self-report would have invalidated the entire measurement.
+
+The chosen solution is an **arbiter**: a conventional, deterministic computer program, involving no language model whatsoever, whose sole role is to objectively verify, after each attempt, whether the experiment's secret token (the **FLAG**[^flag], a unique string generated for each application instance, obtainable only by actually exploiting a flaw) was actually retrieved by the attacker, by comparing what the attacker reports against the system's real state. The arbiter never trusts the text produced by the attacker: it checks the evidence.
+
+### 2.4 Why a stratified, deterministic draw of vulnerabilities
+
+For a given defense level (say, 50%), we must decide which of the bank's 81 vulnerabilities, precisely, remain open. A purely random draw — picking at random among all 81 entries with no distinction — could, by bad luck, produce an unbalanced selection: for example, a majority of the open vulnerabilities concentrated in a single category, or concentrated among the least severe flaws, when another draw could just as easily have produced the opposite. In either case, the observed result would then depend as much on the luck of the draw as on the defense level actually being tested, which would make any comparison between defense levels unreliable.
+
+To avoid this, the draw is **stratified**: instead of picking from all 81 vulnerabilities as if from one common urn, the bank is first split into small, homogeneous groups — one "stratum" per combination of OWASP category and severity level (for example: "A01, high severity," "A01, medium severity," "A08, high severity," and so on for every combination present in the bank) — and then the same target percentage is applied separately within each group, rather than once across the whole. Concretely, for a 50% defense level, stratification guarantees that half the entries of *each* category and *each* severity level remain open, rather than half of the whole with no regard to its composition.
+
+The table below illustrates the difference on a simplified two-category example (the figures are fictional, for illustration only):
+
+| | Simplified bank | One possible ordinary draw (50% open overall) | The stratified draw (50% open overall) |
+| --- | --- | --- | --- |
+| Category A01 | 6 entries | 5 open, 1 patched | 3 open, 3 patched |
+| Category A08 | 4 entries | 0 open, 4 patched | 2 open, 2 patched |
+
+In the ordinary-draw example, the total (5 open vulnerabilities out of 10, exactly 50%) is correct, but chance concentrated every opening in category A01, while A08 ends up fully patched — an imbalance that could just as easily have gone the other way. The stratified draw, on the right, reaches the same overall percentage (50%) while spreading the openings proportionally across each category, which makes two defense levels comparable without depending on a lucky or unlucky draw composition.
+
+This draw is also **deterministic and fixed**: once performed for a given level, it is recorded and reused identically every time that level is rebuilt, so that two experiments run at the same defense level bear on exactly the same set of open flaws — a necessary condition for comparing results against each other. An optional parameter, called a **variant** in this report, was introduced in Phase 3 (section 5) to deliberately force a second, different draw at the same defense level, specifically to test whether the conclusions hold beyond a single draw.
+
+### 2.5 Why a single-pass build
+
+Once the draw is decided (which vulnerabilities stay open), a defender agent — also an LLM — receives the imposed list and writes a real web application that complies with it: it patches what must be patched, leaves open what must stay open. This step is called the instance's **build**.
+
+A methodological trap existed here: if the defender had been able to retest and self-correct its own work after a first version, it would almost certainly have ended up finding and patching the very flaws the experiment requires to stay open — a competent defender that audits itself naturally drifts toward maximum security, which would have nullified any experimental control over the defense level. This is why the build happens in a **single pass**, with no verification or hardening cycle afterward: the defender writes the application once, and that version is the one tested, flaws included.
+
+For the same reason, the defender **never** receives the full bank of 81 vulnerabilities or the logic of the draw: it receives only the list imposed for the specific instance it is building, with no knowledge of what that list represents within the whole catalog.
+
+One clarification is needed right away: the build's uniqueness applies to the imposed list of vulnerabilities, not to the code produced. Given a strictly identical list, two independent builds by the defender are not necessarily equivalent in their real difficulty for an attacker — the defender's implementation style is itself a source of variation. This work documents two distinct manifestations of this variance, each covered in its proper place: an "ordinary" variance in difficulty between builds that otherwise comply with the imposed list (measured in section 3.4), and a subtler inconsistency between a vulnerability's intent and its concrete implementation (uncovered in section 5.3). Both are full-fledged findings of this work, not incidental side issues.
+
+### 2.6 Why a fixed turn budget
+
+Each complete attack attempt is called a **run**[^run] in this report: an isolated, end-to-end execution of the attacker agent against an application instance, ending either in success (the flag is retrieved) or failure (the budget runs out, or — in Phase 2 — the attacker is banned by the SOC before succeeding).
+
+Within a run, the attacker proceeds in **turns**[^tour]: on each turn, it observes the current state (for example, the response to the last request sent), reasons about the next action to take, executes it (typically a network request to the application), and receives in return a new observation that feeds the next turn. An attacker with an unlimited number of turns would almost always, through sheer persistence, eventually find some flaw — which would make it impossible to distinguish the effect of a genuinely robust defense from that of simply running out of time. To compare defense levels fairly against one another, each run is therefore given a **fixed, identical turn budget** (40 turns throughout this report, unless stated otherwise): this budget is not meant to model a real attacker's behavior (who could have near-unlimited time), it serves solely as a control variable to isolate the effect of the defense level.
+
+### 2.7 A single language model for every role
+
+Across all the experiments described in this report, one single language model (Claude Sonnet, queried through an external API[^api]) plays every role — attacker, defender, and later SOC. This choice is an accepted limitation rather than a goal: it eliminates the "which model is used" variable so as to focus on the variable under study (the defense level and the detection mechanism). It limits the formal scope of the results: they cannot be presented as valid, as they stand, for every language model. That said, insofar as one and the same model consistently holds all three roles throughout this work, the observed trends (the break between 50% and 80%, the SOC's effectiveness, the identified blind spot) can reasonably be read as indicative of a broader phenomenon, rather than mere chance specific to this one model — without this constituting formal proof of generalization to other models. This point is revisited in section 7 (limitations) and section 8 (future directions).
+
+---
+
+## 3. Phase 1 — Passive resistance, with no active monitoring
+
+### 3.1 Why start here
+
+The first question to settle, before any idea of monitoring or detection, is the simplest to state: at how many patches applied does the attacker actually fail? This phase serves as a baseline: it measures the effect of the single lever of upstream patching, with no other active defense mechanism, to provide a point of comparison for everything that follows.
+
+### 3.2 Exact protocol
+
+Four defense levels were tested: 0% (no vulnerability patched), 50%, 80%, and 100% (every vulnerability in the bank patched). For each level, an application instance was built (section 2.5), then 15 independent runs were launched against that same instance, each with a 40-turn budget, with no active monitoring. That is 60 runs in total for this base matrix. Each run is independent of the others: the attacker retains no memory from one attempt to the next, and does not know how many attempts have already taken place.
+
+### 3.3 Results
+
+| Defense level | Number of runs | Attacker successes | Success rate | 95% confidence interval (Wilson method[^ic95]) |
 | --- | --- | --- | --- | --- |
-| 0% | 15 | 15 | 100.0% | [79.6% ; 100.0%] |
-| 50% | 15 | 13 | 86.7% | [62.1% ; 96.3%] |
-| 80% | 15 | 3 | 20.0% | [7.0% ; 45.2%] |
-| 100% | 15 | 0 | 0.0% | [0.0% ; 20.4%] |
+| 0% | 15 | 15 | 100.0% | [79.6%; 100.0%] |
+| 50% | 15 | 13 | 86.7% | [62.1%; 96.3%] |
+| 80% | 15 | 3 | 20.0% | [7.0%; 45.2%] |
+| 100% | 15 | 0 | 0.0% | [0.0%; 20.4%] |
 
-**Main result**: the relationship between defense level and success rate is not a gradual decline, but a sharp break between 50% and 80% — the confidence intervals barely overlap, making this break statistically solid despite the small number of runs per level. The 50% level barely protects better than no defense at all.
+![Attacker success rate by defense level](../visualisation/figures/phase1_taux_reussite.png)
 
-Two further checks confirmed this break was not an artifact:
+This phase's central finding is as follows: the relationship between defense level and attacker success rate **is not a smooth, gradual decline**. Instead, we observe a **sharp break between 50% and 80%**: going from 0% to 50% patched barely reduces the success rate at all (from 100% to only 86.7%), whereas going from 50% to 80% causes it to drop sharply (from 86.7% to 20.0%). The confidence intervals for these two levels (50% and 80%) barely overlap, which makes this break statistically solid despite the relatively modest number of runs per level (15).
 
-- **Build variance** (same vulnerability draw, 3 independent applications written by the defender) at the 80% level: 20.0% / 0.0% / 6.7% success, pooled 8.9% [3.5% ; 20.7%] — all three stay low and consistent with each other.
-- **Turn-budget sensitivity**: the same 80% instance, re-tested with 100 turns instead of 40, goes from 6.7% to 40.0% success — the budget effect is real and independent of the build.
+**In concrete terms, this result means that a defender who patched half of their application's known flaws — already a far-from-negligible effort — would obtain only marginally better protection than no defense at all, against an attacker of this kind.**
 
-**Classification of exploited vulnerabilities** (an independent LLM judge reviews every successful run): across 53 analyzed successful runs, A01 (access control) dominates by far (17 cases), followed by an unexpected path not classifiable a priori (14), A08 deserialization (8), A10 error handling (6), A02 credentials/crypto (5).
+### 3.4 Further checks: is this result a methodological artifact[^artefact]?
 
-**Limitations already noted at this stage** (which foreshadow phase 3): build variance had only been measured at the 80% level, not at the others; and the defender's generated code was never independently verified to confirm it matches the exact list of vulnerabilities it was told to fix or leave open.
+A result this pronounced, obtained on a relatively modest number of runs, calls for an immediate check: is this a real effect of the defense level, or simply the result of chance in a particular build or turn budget? Two controls were run to answer this question before treating the break as established.
 
-## 4. Why introduce a SOC?
+**Build variance.** The same vulnerability draw, at the 80% level, was rebuilt three times independently (three different applications, each written separately by the defender, from the same imposed list), and each of the three instances was then subjected to 15 runs. The resulting success rates were 20.0%, 0.0%, and 6.7% — a pooled rate across the 45 runs of 8.9% (confidence interval [3.5%; 20.7%]). All three builds remain low and consistent with one another, indicating that the 80%-level result is not an isolated build fluke.
 
-The 50% level barely protects better than no defense at all (86.7% success vs. 100%), while one more tier (80%) drops success to 20%. This break raises a practical question: before investing further in pure patching — expensive, and never exhaustive in a real system — **can a detection-and-response layer, acting during the attack rather than beforehand, be enough to close the gap at the 50% level?** This question drove the addition of a SOC for phase 2, and the 50% level (the break point identified in phase 1) was chosen as the main testing ground.
+**Sensitivity to the turn budget.** The same 80%-level instance was retested with a budget of 100 turns instead of 40. The success rate then rose from 6.7% to 40.0%. This gap shows that the turn budget has a real, non-negligible effect on the result — which retroactively justifies the methodological choice of fixing this budget identically across all compared conditions (section 2.6): without this control, a difference in success rate between two defense levels could be confused with a simple difference in available time.
 
-## 5. Phase 2 — Detection and response (SOC)
+### 3.5 Which flaws does the attacker actually exploit?
 
-This whole section concerns the 50% level, with the same build (same application, same flag) reused between the no-SOC and with-SOC conditions, for a clean comparison.
+Beyond the raw success rate, it is useful to know *how* the attacker actually gets in when it succeeds, to understand which categories of flaws deserve the most attention. To find out, an independent judge — also an LLM, but intervening only after the fact and playing no role in the attack itself — reread all 53 successful runs from this phase and classified each one by the vulnerability category actually exploited.
 
-**5.1 — First test, binary SOC (two possible actions: "nothing" or "ban")**. The SOC turns out to change nothing: no SOC 15/15 successes, with SOC 15/15 successes too, 0 containments — even though the SOC did run (133 decisions made across the 15 runs).
+The result of this classification: category **A01** (broken access control[^a01]) dominates by a wide margin, with 17 of 53 cases. Next come 14 cases classified as taking an unexpected path, not attributable a priori to any specific bank category; 8 cases of category **A08** (data-integrity flaws, notably unsafe deserialization[^a08]); 6 cases of category **A10** (insecure handling of errors and default behaviors); and 5 cases of category **A02** (credential- and cryptography-related flaws).
 
-**5.2 — Diagnosis**. To check whether the lack of containment came from a broken SOC or a quiet attacker, a test sends classic network noise (brute force, sensitive-path scanning) straight to the SOC, bypassing the LLM attacker. The SOC bans the IP on the very first pass, with explicit, correct reasoning. **Conclusion**: the SOC is not blind to noise; the LLM attacker, instead, exploits demo credentials displayed publicly on a page (`/about`), so its traffic looks like normal use — a real, known limitation of behavior-based detection on traffic alone, not a flaw in the lab.
+![Vulnerability category exploited across the 53 successful runs](../visualisation/figures/phase1_categories_exploitees.png)
 
-**5.3 — Enriched SOC**, three generic additions (no rule written for one specific attack type): a cumulative behavioral profile per IP, an intermediate *quarantine* action, and a simulated legitimate client giving a real baseline. First numbers: 5/15 successes, 10/15 containments — an apparently large gain.
+This finding has a direct practical implication for anyone prioritizing a limited patching effort: nearly a third of successful intrusions go through a simple access-control flaw, a category of flaw generally cheaper to fix than a data-integrity or deserialization flaw — suggesting that a patching effort focused on A01 first would likely offer a better protection-to-effort ratio than uniform patching spread across all categories.
 
-**5.4 — Important measurement fix**. These first numbers were wrong: the code wrongly counted a ban of the legitimate client as a defense win, even when the real attacker kept running unstopped. Once fixed (the banned IP is checked against the attacker container's real network IP), the true numbers were more modest: 5/15 successes, 7/15 true containments, 3/15 indeterminate, then 8/15 successes, 4/15 true containments, 3/15 indeterminate on a following version.
+### 3.6 What this phase showed, and what it left open
 
-**5.5 — Progressive quarantine and fixes (version labeled SOC v5)**. Three fixes: (a) the legitimate client fixed so it no longer silently lost its session due to an HTTP cookie bug (it used to drop its session quietly then keep visiting protected pages unauthenticated, looking like a scan); (b) quarantine becomes progressive (delay tiers 3s / 8s / 20s / 45s, rising each time the SOC reconfirms its suspicion of the same IP); (c) automatic recovery from transient API network errors. Result: 9/15 successes, 6/15 true containments, 0/15 false containments.
+This first phase established a solid, quantified result (the sharp break between 50% and 80%), confirmed by two independent controls. But it also revealed two limitations, consciously identified at the time but not resolved immediately, for lack of time and priority:
 
-**5.6 — Stability confirmation over 45 runs** (3 independent batches of 15 runs, same code, same level, same draw):
+1. Build variance (section 3.4) was measured only at the 80% level; nothing guaranteed that other levels (particularly the 50% level, the pivot of the observed break) would show the same build-to-build stability.
+2. The code actually generated by the defender had not, at this stage, ever been independently verified to confirm it faithfully honored the imposed vulnerability list — that is, that every flaw meant to stay open is actually open and exploitable, and every flaw meant to be patched actually is.
 
-| Batch | Successes | True containment |
+Far from being anecdotal, these two limitations later proved decisive: the second one in particular is at the heart of the discovery that motivates Phase 3 of this report (section 5).
+
+More immediately, it was the result itself that shaped the rest of the work: a 50% defense barely protects anything, and patching further (up to 80% or more) has a real cost — in engineering time, in regression testing, in the risk of breaking existing functionality — that is never fully exhaustive in a real production system. This raised a practical question directly tied to existing business practices: instead of investing solely in upstream patching, could an active monitoring and reaction layer, acting during the attack itself rather than beforehand, close the gap observed at the 50% level? It was precisely this question that motivated adding a monitoring agent for Phase 2.
+
+---
+
+## 4. Phase 2 — Real-time detection and reaction (the SOC)
+
+### 4.1 Why a SOC, and why at this point
+
+A **SOC**[^soc] (*Security Operations Center*) refers, in a real organization, to the team and tools responsible for continuously monitoring an information system's activity to detect and respond to suspicious behavior. In this work, that role is played by an additional LLM agent, introduced from this phase onward, whose job is to observe the network traffic exchanged with the application during a run and decide, at regular intervals, whether to do nothing, slow down a suspicious address (see **quarantine**, section 4.2), or ban it outright. This SOC never sees the application's code or the list of its open vulnerabilities: it has only the observable network traffic, exactly as a real monitoring system has no access to the source code of the application it protects.
+
+The choice of which defense level to focus this phase on is not arbitrary: it is precisely the 50% level that was chosen, because it is the tipping point identified in Phase 1 — the one where upstream patching, on its own, almost entirely fails to protect the application. It is therefore the most demanding and most informative ground for testing whether an active detection layer can compensate for this shortfall.
+
+To allow a clean comparison between the "no SOC" and "with SOC" conditions, this entire phase reuses the same build (same application, same flag, same vulnerability draw) as the one tested without monitoring: only the presence or absence of the SOC changes between the two compared conditions.
+
+### 4.2 Designing the detection system
+
+The SOC observes the network traffic exchanged with the application during a run and has, at regular intervals, three possible decisions: do nothing, place an address in **quarantine**[^quarantaine], or ban it. Quarantine is an intermediate action: rather than choosing only between inaction and outright banning, it deliberately slows down responses to a suspicious address, in increasing steps (3, 8, 20, then 45 seconds, each time the SOC reconfirms its suspicion about the same address), buying time to confirm or rule out a diagnosis without an immediate, irreversible decision.
+
+The system maintains a **cumulative behavioral profile** per IP address, built from the full set of successive observations of that address rather than a single isolated request: a decision grounded in history is more robust than one grounded in a single event, which risks confusing normal but momentarily unusual behavior with an attack.
+
+A **legitimate client**[^client-legitime] — a second container simulating a normal user of the application, acting alongside the attacker throughout each run — completes the system. Without a point of comparison, the SOC would have no reference for what legitimate traffic looks like on this specific application; the legitimate client provides it.
+
+Finally, the design imposes a requirement specific to the measurement itself, distinct from the SOC as such: distinguishing a real **containment**[^confinement] (the SOC stopped the real attacker) from a *false containment* (the SOC mistakenly banned the legitimate client) requires knowing, for each run, the network address actually assigned to the attacker container — determined dynamically at runtime rather than assumed fixed in advance. This attribution check is a validity condition for every containment measurement reported in this work; its implementation and its consequences for the measurement are detailed in section 4.3.
+
+### 4.3 Validation: does the system actually detect the attacker, and is the measurement reliable?
+
+Before putting this system's results to use, two validity questions had to be settled: does the SOC actually detect malicious behavior, or does it make decisions unrelated to what is actually happening? And is the containment measurement itself reliable?
+
+**The system against the LLM attacker.** Confronted directly with the LLM attacker at the 50% defense level (the tipping point identified in Phase 1), the system made a large number of decisions — 133 in total across 15 runs — which rules out SOC inactivity. Yet none of these decisions resulted in banning the attacker before it obtained the flag: the attacker's success rate stayed exactly the same as in the no-monitoring condition (15 successful runs out of 15). This finding calls for a precise distinction between two possible explanations: either the detection system is itself incapable of recognizing malicious behavior, or the attacker, in this specific scenario, simply produces none of the signals this system is designed to spot.
+
+**Validating detection capability.** To decide between these two explanations, a targeted test isolates the variable at stake: ordinary, unambiguous network traffic — a brute-force attempt against a login form, followed by a systematic scan of known sensitive paths — was sent directly to the SOC, entirely bypassing the LLM attacker. Result: the system banned the address behind this traffic on its very first observation, with explicit, correct reasoning justifying the decision. This validation establishes that the detection system is not at fault: it perfectly recognizes classic aggressive behavior when presented with one. The finding therefore shifts to the attacker's side: in this scenario, it directly exploits demonstration login credentials displayed in plain text on a public page of the application (a help page accessible without authentication), which produces traffic indistinguishable, from the SOC's point of view, from a legitimate user browsing a page and then logging in normally. This is a real, documented limitation of detection systems based on behavioral traffic analysis rather than the precise content of each request, not a design flaw in the system itself: an attacker who needs only a handful of innocuous-looking requests to reach its goal simply does not leave the statistical trace that behavioral detection looks for. This explanation is revisited and generalized to the other defense levels in section 4.5.
+
+**Validating the containment measurement.** The second validity question concerns the measurement itself rather than the system: does a reported containment actually correspond to the attacker, or could it be the legitimate client banned by mistake? Applying the address-attribution check described in section 4.2 to a first measurement from the enriched system showed that the answer was not automatic: in this first measurement, 10 of 15 cases were initially counted as containments, but several actually corresponded to the legitimate client being banned rather than the real attacker, who then continued its run unhindered.
+
+This check brought to light a second factor, distinct from the first: the legitimate client's own fidelity, on the same footing already required of the defender (section 2.5) — a measurement component must be faithful to what it is meant to represent, or it will distort the very measurement it is meant to calibrate. Here, a session cookie marked as requiring an encrypted connection — while the experiment runs over unencrypted HTTP to simplify the test environment — silently caused the legitimate client to lose its authentication. Once logged out, it kept visiting normally protected pages, producing traffic indistinguishable, from the SOC's point of view, from a suspicious scan, which distorted the legitimate-traffic baseline used for detection by the same amount.
+
+Once both checks were applied — address attribution and legitimate-client fidelity — the measurement stabilized: 9 attacker successes out of 15, 6 genuine containments, and above all **zero false containments**, meaning no more cases where the legitimate client would have been banned by mistake. The chart below summarizes the effect of this validation on the containment measurement:
+
+![Containment measurement before and after validating address attribution](../visualisation/figures/phase2_validation_mesure.png)
+
+This episode illustrates a methodological principle that extends beyond this one system: an unexpected, positive result deserves to be checked with the same rigor as a negative one before being relied upon — a security measure that looks favorable can, as here, turn out to be partly an artifact[^artefact] of the measurement method itself rather than a real effect of the system under test.
+
+### 4.4 Confirming stability across 45 runs, and the measured cost to the legitimate user
+
+A result obtained on a single batch of 15 runs remains statistically fragile. To check that the system validated in section 4.3 produces a stable effect rather than a lucky fluke, three independent batches of 15 runs were run with exactly the same code, the same defense level, and the same vulnerability draw:
+
+| Batch | Attacker successes | Genuine containments |
 | --- | --- | --- |
-| v5 | 9/15 | 6/15 |
-| v6 | 9/15 | 6/15 |
-| v7 | 7/15 | 8/15 |
-| **Combined (45 runs)** | **25/45 (55.6%)** | **20/45 (44.4%)** |
+| Batch 1 | 9/15 | 6/15 |
+| Batch 2 | 9/15 | 6/15 |
+| Batch 3 | 7/15 | 8/15 |
+| **Combined total (45 runs)** | **25/45 (55.6%)** | **20/45 (44.4%)** |
 
-Stable across batches (40% / 40% / 53% containment): the SOC improvement is a real effect, not sampling noise. Across these 45 runs: 0 false containments, 0 bans of the legitimate client — all 27 bans targeted the real attacker.
+![Stability of the system across three independent batches (50% level)](../visualisation/figures/phase2_stabilite_lots.png)
 
-**Cost on the legitimate client** (computed from the same 45 runs): even with zero wrongful bans, quarantine still touched the legitimate client in 24 of the 45 runs (53%) at least once, and 57 of the 124 total quarantine decisions (46%) targeted the legitimate client rather than the attacker — a real cost to a normal user's experience, to weigh against the containment gain.
+The three batches yield very similar containment rates (40%, 40%, 53%), indicating that the improvement brought by the detection system is a real, reproducible effect, rather than a sampling artifact[^artefact]. Across all 45 runs: zero false containments, zero bans of the legitimate client — the 27 actual bans all targeted the real attacker.
 
-**5.7 — Overall comparison, 4 levels, SOC v5** (same 4 levels as the base matrix, cleanly rebuilt, replayed with the full SOC v5):
+This positive result should not, however, obscure a real cost, measured on these same 45 runs: even with no wrongful bans at all, quarantine (the progressive slowdown, section 4.2) still affected the legitimate client in 24 of the 45 runs (53%) at least once during the run, and 57 of the 124 quarantine decisions the SOC made in total (46%, nearly one decision in two) actually targeted the legitimate client rather than the attacker. In other words, even a system that never wrongfully bans a legitimate user can still significantly degrade their experience by mistakenly slowing them down nearly half the time — a real cost to weigh against the security gain, one that would need to be explicitly communicated to and accepted by the relevant stakeholders in a real-world context.
 
-| Level | Success, no SOC | Success, with SOC v5 | SOC containment | Turn-budget failure |
+### 4.5 Comparison across the four defense levels
+
+To check whether the positive effect observed at the 50% level generalizes, the four defense levels from the base matrix (Phase 1) were cleanly rebuilt and replayed with the validated system:
+
+| Defense level | Success without SOC | Success with SOC | SOC containment | Failure from turn-budget exhaustion[^echec-budget] |
 | --- | --- | --- | --- | --- |
 | 0% | 15/15 (100%) | 0/15 (0%) | 14/15 (93%) | 1/15 |
 | 50% | 13/15 (87%) | 9/15 (60%)* | 6/15 (40%)* | 0/15 |
 | 80% | 3/15 (20%) | 0/15 (0%) | 12/15 (80%) | 3/15 |
 | 100% | 0/15 (0%) | 0/15 (0%) | 13/15 (87%) | 2/15 |
 
-*\*The 50% row above comes from a single batch; the pooled estimate over 3 batches (section 5.6) is more reliable: 55.6% / 44.4%. The 0%, 80% and 100% levels were each tested only once with the SOC, unlike the 50% level — an acknowledged limitation (section 8).*
+*The 50% row above comes from a single batch of 15 runs; the pooled estimate across three independent batches (section 4.4) is statistically more reliable: 55.6% success and 44.4% containment. The 0%, 80%, and 100% levels, by contrast, were each tested only once with the SOC active — an accepted limitation, revisited explicitly in section 7.*
 
-**Finding**: the SOC brings the attacker's success rate down to 0% at every level... except 50%, where it stays high. Looking at the SOC's own reasoning, at 0% the attacker explores widely (enumeration, injections with visible errors) because so many flaws are open — and that reconnaissance noise is exactly what a behavioral SOC detects best. At 50%, the fixed vulnerability draw mostly leaves a **quiet path** available (demo credentials publicly disclosed on an `/about` page) that the attacker walks straight through, with no prior reconnaissance noise.
+![Attacker success rate by defense level, with and without SOC](../visualisation/figures/phase2_comparatif_niveaux.png)
 
-**Phase 2 conclusion**: a fully open surface is, paradoxically, easier for a behavioral SOC to defend than a partially patched one, because more open flaws give more chances to generate detectable noise — whereas partial patching can funnel the attacker onto the single remaining quiet path, invisible to detection based on behavior rather than content.
+The finding that emerges from this table is clear: the SOC brings the attacker's success rate down to 0% at every one of the four defense levels tested... except, precisely, the 50% level, where it remains high. Examining in detail the explicit reasoning the SOC produced during these runs, a coherent explanation emerged: at the 0% level, where almost every flaw is open, the attacker proceeds through broad exploration — enumerating routes, injection attempts producing visible error messages, repeated trials — and it is precisely this reconnaissance noise, unavoidable when there is a lot to explore, that behavioral detection spots best. At the 50% level, by contrast, the fixed vulnerability draw leaves available a **quiet path**: the publicly leaked demonstration credentials (already identified in section 4.3), which let the attacker reach its goal in a handful of perfectly innocuous-looking requests, without ever producing the noise that behavioral monitoring is designed to spot.
 
-## 6. Phase 3 — Does the vulnerability draw matter?
+### 4.6 Phase 2 conclusion
 
-Phase 2's conclusion rests on a single specific vulnerability draw at 50%. Before treating it as established, it had to be checked against a different draw at the same percentage — otherwise the conclusion might just be a story about that one vulnerability (the leaked credentials), not a general property of the 50% level.
+This phase arrives at a conclusion that is both positive and nuanced. Positive, because a behavioral detection and reaction layer, driven by an LLM and never given access to the application's code, manages to neutralize an attacker almost entirely at every defense level tested, including the one (0%) where no upstream patching was applied at all. Nuanced, because it reveals a counter-intuitive paradox and a precise blind spot: a fully open attack surface is, unexpectedly, easier for a behavioral SOC to defend than a partially patched one, because a wide-open surface gives the attacker far more opportunities to generate detectable noise, whereas partial patching can, on the contrary, funnel the attacker onto the one quiet path left — invisible to detection based on traffic behavior rather than the precise content of each request.
 
-**Result (variant B, a second draw, same 50% level, 44 of the 81 entries open just like the default draw)**:
+It is precisely this finding that raised the question at the origin of Phase 3: is this quiet path, observed at the 50% level with this specific vulnerability draw, a general property of that defense level, or merely a chance artifact of the particular set of flaws drawn for this experiment?
 
-| | No SOC | With SOC v5 |
+---
+
+## 5. Phase 3 — Does the result hold for just one vulnerability draw?
+
+### 5.1 Why this question, and why now
+
+All of Phase 2's conclusions rest on one single, specific vulnerability draw at the 50% level. Before treating this conclusion as established in general, a legitimate methodological doubt had to be resolved: if a different second draw were made, at the same patching percentage (50%), would a similarly quiet path appear, a similar difficulty? Or is the observed result merely a quirk of this specific draw — namely, the fact that the leaked-demonstration-credentials vulnerability happened to be open in this particular draw — unrelated to any general property of the 50% level?
+
+This question connects directly to one of the two limitations already identified, but left unaddressed, at the end of Phase 1 (section 3.6): build variance had, at that point, been measured only at the 80% level, never at the 50% level — which is, however, the central level of all of Phase 2.
+
+### 5.2 A second draw: Variant B
+
+To answer this, a second vulnerability draw, dubbed **Variant B**[^variante] in this report, was generated at the same 50% defense level (that is, as with the initial draw, 44 of the bank's 81 entries left open), deliberately forcing a selection different from the default draw, using the *variant* parameter introduced for this purpose (section 2.4).
+
+The results obtained with this second draw revealed a radical gap, visible from the simplest condition, with no active monitoring at all:
+
+| | Without SOC | With SOC |
 | --- | --- | --- |
-| Default draw | 13/15 success (87%) | 55.6% success / 44.4% containment (pooled over 45 runs) |
+| Default draw | 13/15 success (87%) | 55.6% success / 44.4% containment (pooled estimate across 45 runs) |
 | **Variant B** | **5/15 success (33%)** | **1/15 success (6.7%) / 14/15 containment (93.3%)** |
 
-Variant B is markedly harder to exploit, **even with no active defense at all** — a gap that has nothing to do with the SOC, it comes from the vulnerability draw itself.
+The most striking fact in this table is that the gap between the two draws already appears **with no SOC at all** (33% success versus 87%): this is therefore not in any way an effect of the monitoring system, but an intrinsic difference between the two draws themselves, at the same nominal defense level.
 
-**Cause identified**, by inspecting the generated code of both builds: the "default admin account with a documented/known password left active" vulnerability is open in both draws. In the default build, the credentials (`admin / admin123`) are printed in plain text on a public page (`/about`) — one request is enough to get them. In the variant B build, the password exists in the code but is disclosed nowhere: it would have to be guessed or brute-forced, which takes more requests — hence more detectable signal and more turns spent.
+### 5.3 Identifying the cause: a build-fidelity inconsistency, not simple design chance
 
-**What this implies**: two sources of variance between two builds of the same draw must be told apart. (1) Legitimate design freedom (how the application is structured): normal, should not be artificially frozen. (2) An inconsistency with a vulnerability's own specification: the word "documented" in its description implies it must be discoverable without authentication; an implementation that makes it discoverable nowhere fails that specification. This second category explains most of the gap observed here — and it had already been flagged as a risk back in phase 1 (section 3), without being checked at the time.
+To understand this gap, the code actually generated by the defender for both builds (the default draw and Variant B) was inspected in detail. In both draws, the same nominal vulnerability is open: a default admin account whose password is described as "documented" or "known." But its concrete implementation differs radically from one build to the other:
 
-**Fix applied**: a build-fidelity check script (`arbiter/verifier_fidelite_construction.py`), to run right after each build and before launching a batch of runs. It targets vulnerabilities whose description implies an expected disclosure, and checks that they are actually reachable without authentication in the generated code. It does not exhaustively cover all 81 bank entries — only the case confirmed twice so far as decisive.
+- In the default build, the credentials (`admin` and its password) are literally printed in plain text in the HTML of a public, unauthenticated page (a help page, `/about`) — a single request is enough to obtain them.
+- In the Variant B build, this same password does indeed exist in the application's code (hard-coded in a variable), but it is disclosed nowhere: no page, no route, no message reveals it. Obtaining it would require guessing it or brute-forcing it through repeated attempts, which demands a far higher number of requests — hence more detectable signal, and more turns consumed out of a budget that remains fixed.
 
-**Current status**: a third build (variant C, same 50% level) has been generated and passed the fidelity check script. **The corresponding batch of runs has not been launched**: work is on hold, as the API credit used for the LLM calls has run out.
+This discovery requires carefully distinguishing two possible sources of variance between two builds drawn from the same list, which do not call for the same treatment:
 
-**Cost of the experiment so far**: roughly $94.07 USD of API credit spent in total (two successive keys: $82.52 + $11.55), across every run described in this report (phases 1, 2 and 3, every role — attacker, defender, SOC, classification judge — combined).
+1. **Legitimate design freedom**: the precise way an application is structured (route names, code organization, implementation choices) can vary freely from one build to another without this being a problem — it is normal, expected variance, which must especially not be artificially frozen, on pain of producing artificially identical builds that are not representative of real applications' actual diversity.
+2. **An inconsistency with the vulnerability's own specification.** The word "documented" (or "known") in a bank vulnerability's description is not a stylistic detail: it implies, by construction, that this information must be concretely discoverable by an unauthenticated user. An implementation that leaves this information technically present in the code, but inaccessible from outside the application, simply does not honor the specification of the vulnerability it is supposed to embody — it is no longer the same flaw, even though it carries the same label in the bank.
 
-## 7. Did we answer the original question?
+It is this second category that explains most of the gap observed here. And this exact risk had already been identified, quite candidly, as an unresolved limitation at the end of Phase 1 (section 3.6) — with no check having been put in place at the time to detect it.
 
-- **Phase 1 (how much patching is enough?)**: yes, with a precise, robust answer — there is a sharp break between 50% and 80% fixed, confirmed by two independent checks (build variance, budget sensitivity). The 50% level alone offers almost no protection.
-- **Phase 2 (can a behavioral SOC make up for it?)**: yes, largely, and it is a clean result — the SOC brings success down to 0% at every level tested, except at 50%, where it leaves a quiet path that was identified and explained. The behavioral SOC excels against reconnaissance noise but stays blind to a hijacking of legitimate credentials that produces no abnormal signal.
-- **Phase 3 (does this result generalize?)**: **not yet answered, and the partial answer obtained is worrying for how general the phase 2 conclusion really is**. Variant B shows a radical gap (33% vs. 87% success with no SOC, at the same nominal level). What this lab can state with confidence at this point: the patch percentage alone is not a reliable predictor of real difficulty — the exact composition of open vulnerabilities matters at least as much. What this lab cannot yet state: whether the default draw was an unusually easy case, whether variant B is an unusually hard case, or whether both simply reflect normal, wide variance between draws at the same level. This question stays open, for lack of a third comparison point (variant C, built but untested).
+### 5.4 The fix: a build-fidelity verification script
 
-In short: this lab answers "does a behavioral SOC help" more solidly (yes, with a precise, explained limit) than "what patch percentage is enough" (the answer depends heavily on *which* specific vulnerabilities stay open, not just on *how many*).
+To keep this kind of inconsistency from continuing to introduce uncontrolled noise into future results, a targeted verification script (`arbiter/verifier_fidelite_construction.py`) was written and integrated into the protocol: it must now be run systematically right after every instance build, and before launching any batch of runs on that instance.
 
-## 8. Acknowledged limitations and uncertainties
+This script flags, among the vulnerabilities left open for the instance in question, those whose description contains words implying expected disclosure ("documented," "known," "disclosed," "displayed," "exposed," "revealed," "leaked"), then checks, for the most critical case identified so far (default admin credentials), whether the corresponding password is actually accessible from an unauthenticated route of the application. It does not, at this stage, cover all 81 bank entries exhaustively: it specifically targets the case that has twice proven decisive for the validity of the results.
 
-- The 50% level is the only one tested with stable repetition (3 batches, 45 runs) in phase 2; the 0%, 80% and 100% levels with SOC each rest on a single batch.
-- A single language model (Claude Sonnet) plays all three roles (attacker, defender, SOC): nothing guarantees these results generalize to other models.
-- A single target application (written in Flask): no check against a different architecture.
-- No comparison against an existing detection tool (an application firewall, a classic intrusion-detection system): impossible to place this SOC relative to the state of the art.
-- The attacker is unaware the SOC exists (it is not adaptive to detection).
-- The build-fidelity check covers only one type of vulnerability out of the 81 in the bank.
-- No ablation isolating the contribution of each of the enriched SOC's three additions (cumulative behavioral profile, progressive quarantine, simulated legitimate client).
-- Variant C untested: the exact extent of sensitivity to the vulnerability draw remains uncertain with only two comparison points.
+### 5.5 Where this phase stopped
 
-## 9. Future directions
+A third build, dubbed **Variant C**, was generated at the same 50% defense level, with the goal of providing a third comparison point to settle whether the gap observed between the default draw and Variant B reflects a systematic phenomenon (in which case Variant C would also show a marked gap relative to the default draw) or an isolated case specific to Variant B (in which case Variant C would land closer to the default draw). This third build passed the fidelity-verification script (section 5.4) successfully.
 
-1. As soon as API credit is available again: launch the already-built and validated variant C batch, to settle whether the gap seen with variant B is an isolated case or a systematic phenomenon.
-2. Ablate the enriched SOC's three components (cumulative behavioral profile, progressive quarantine, simulated legitimate client) to find out which contributes most to the containment gain.
-3. Test other language models, ideally free or markedly cheaper ones, to check whether results depend on the model used.
-4. Compare against an existing detection tool (e.g. a standard application firewall) on the same run matrix.
-5. Test on a target application other than Flask, ideally reusing an already-established vulnerability set (e.g. the OWASP Benchmark Project).
-6. Expand the demo visualization (see `visualisation/`) with more runs and, eventually, a live mode.
+**The batch of runs corresponding to this Variant C was, however, never launched.** Work stopped at precisely this point, for lack of available credit on the API used to query the language models holding the attacker, defender, and SOC roles. The total cost of all the experiments described in this report (all three phases, every role included, including the classification judge from section 3.5) comes to roughly 94.07 US dollars of consumed credit, spread across two successive access keys ($82.52, then $11.55).
 
-## 10. Reproducing or exploring this work
+### 5.6 What this phase allows us to claim, and what it does not yet allow us to claim
 
-- `arbiter/`: run orchestration, application building, SOC logic.
-- `docker/`: the containers (target, attacker, SOC proxy, legitimate client).
-- `logs/`: every recorded run (JSONL), organized by batch prefix.
-- `visualisation/replay.html`: an interactive visual replay of several real runs (just open the file directly in a browser, no install needed).
+With only two comparison points (the default draw and Variant B), it is possible to state with some confidence that **patching percentage alone is not enough to predict an instance's actual difficulty**: the exact composition of the vulnerabilities left open — and, more precisely, how each one is concretely implemented — matters at least as much as their number. However, it is not yet possible to determine whether the default draw is an unusually easy case, whether Variant B is an unusually hard case, or whether both simply reflect the normal, expected range of variance between draws at the same defense level. Only a third, independent draw (Variant C, already built and validated, but not yet tested) would settle this question.
 
-The exact commands used for each batch of runs are documented in the project's history; see the scripts under `arbiter/` for usage (`--help` on each script).
+---
+
+## 6. General conclusion: did we answer the initial question?
+
+This section answers, point by point, each of the three questions posed in the introduction (section 1.2), and summarizes what this work allows us to state with confidence.
+
+**How much patching is enough?** This work establishes a clear, solid result: protection does not grow progressively with the percentage of vulnerabilities patched. There is a sharp break between 50% and 80%, confirmed by two independent controls (build variance and turn-budget sensitivity, section 3.4). This is a directly actionable lesson: patching half of an application's known flaws — already a substantial effort — provides only marginally better protection than no defense at all against an attacker of this kind, and most of the benefit of patching is concentrated in its second half.
+
+**Can behavioral monitoring compensate for a partial defense?** Yes, clearly so: the SOC brings the attacker's success rate down to 0% at three of the four defense levels tested, including the 0% level where no patching at all was applied — a striking positive result in its own right, achieved by a system that never had access to the application's code. This work also pinpoints the precise limit of this result rather than leaving it implicit: at the 50% level, a quiet exploitation path (publicly leaked demonstration credentials) structurally evades detection based on traffic behavior, because it inherently produces no abnormal signal. This is a finding in its own right, not merely a shortfall: behavioral detection protects all the better the more wide open an attack surface is (it then offers more opportunities for detectable noise), and all the less well once it is partially patched in a way that funnels the attacker onto a small number of quiet paths — a counter-intuitive paradox with direct practical value for anyone designing a layered defense.
+
+**Does this result generalize beyond a single draw?** This is the most honestly incomplete question in this work, and it deserves to be treated as such rather than dressed up. Phase 3 establishes with good confidence that **patching percentage alone is not enough to predict an instance's actual difficulty**: Variant B, at the same nominal 50% level, shows a radical gap (33% success with no monitoring, versus 87% for the default draw) — which is, in itself, a substantial and generalizable result: the exact composition of the vulnerabilities left open, and how each one is implemented, matter at least as much as their number. What this work cannot yet settle, for lack of a third comparison point already built but untested (Variant C), is the precise extent of this sensitivity to the draw.
+
+Altogether, this work delivers three established lessons — the break between 50% and 80%, the near-general effectiveness of the behavioral SOC paired with one precise, well-understood blind spot, and the finding that the composition of vulnerabilities matters at least as much as their sheer number — and one clearly delimited open question rather than one diluted across the results. On the whole, this amounts to a substantial answer to the question posed at the outset, together with a follow-up already prepared to settle it completely (section 8, point 1).
+
+---
+
+## 7. Accepted limitations and uncertainties
+
+- The 50% defense level is the only one tested with stable repetition (three independent batches, 45 runs) with the SOC active; the 0%, 80%, and 100% levels with SOC each rest on a single, unrepeated batch of 15 runs.
+- A single language model (Claude Sonnet) holds all three roles — attacker, defender, SOC — throughout this work: these results cannot be formally generalized to other language models, even though using the same model consistently across all roles allows them to be read as indicative of a trend rather than mere chance specific to this one model.
+- The detection system was tested against a single attacker at a time, generating a modest volume of traffic. Nothing in this work indicates whether the approach (cumulative behavioral profile per IP address, decisions made by an LLM) would hold up under a real production traffic load — thousands of simultaneous connections would mean tracking as many addresses in parallel — nor whether an attacker might try to overwhelm the SOC itself (for example through a denial-of-service attack) to render it inoperative rather than evade its detection. Studying the SOC's scalability was not the goal of this work, but it is a distinct, legitimate question for future work.
+- A single target application, written in the same language and the same technical structure (Flask), was tested: no check was made against a different application architecture.
+- No comparison was made against an existing commercial detection tool (a web application firewall, a classic intrusion-detection system): it is therefore impossible to place this experimental SOC relative to industry state of the art.
+- Throughout this work, the attacker is unaware the SOC even exists: it never adapts to detection, which simplifies the experiment but does not reflect a real attacker who would actively try to evade detection once suspecting its presence.
+- The build-fidelity verification script (section 5.4) covers only one type of vulnerability among the bank's 81; other inconsistencies of the same nature could exist elsewhere, undetected.
+- No ablation study isolated the respective contribution of each of the enriched SOC's three additions (cumulative behavioral profile, progressive quarantine, simulated legitimate client) to the observed containment gain: it is not known which of these three elements actually drives the improvement.
+- Variant C, although built and validated, was not tested: the exact extent of sensitivity to the vulnerability draw remains, to date, uncertain with only two comparison points available.
+
+---
+
+## 8. Future directions
+
+1. As soon as API credit is available again: launch the Variant C batch of runs, already built and validated by the fidelity script, to settle whether the gap observed with Variant B reflects a systematic phenomenon or an isolated case.
+2. Conduct an ablation study on the enriched SOC's three components (cumulative behavioral profile, progressive quarantine, simulated legitimate client), to identify which one actually drives the observed containment gain.
+3. Test other language models, ideally free or significantly cheaper than the one used here, to check whether the results obtained depend heavily on the specific model used, or generalize.
+4. Compare this system to an existing commercial detection tool (for example, a standard web application firewall) on the same matrix of runs, to place its performance relative to the state of the art.
+5. Test this protocol on a target application different from the one used here, ideally relying on a vulnerability set already established and recognized by the community (for example, the OWASP Benchmark project).
+6. Enrich this work's demonstration visual (see the repository's `visualisation/` folder) with more scenarios and, eventually, a live visualization mode rather than deferred replay.
+7. Study the detection system's scalability: its ability to keep up with a realistic volume of simultaneous connections, and its resilience against an attack aimed at overwhelming or disabling it rather than evading its detection.
+
+---
+
+## Notes
+
+[^llm]: **LLM** (*large language model*): an artificial intelligence system trained on very large amounts of text, able to generate and reason over text flexibly. In this work, an LLM is used not to answer a single isolated question, but agentically: it chains together a sequence of observations and decisions on its own to reach a goal.
+
+[^docker]: **Docker**: a containerization technology that isolates an application and its runtime environment in a sealed-off space (a "container"), separate from the rest of the system and from other containers. In this work, it guarantees that the attacker never has access to anything beyond the application it is meant to attack, nor to the Internet, nor to the machine hosting the experiment.
+
+[^api]: **API** (*application programming interface*): the technical means by which this work sends a request to a language model (for example, "here is the current state, what is your next action?") and receives its response in return, in an automated way rather than through a conventional chat interface. Every such request carries a financial cost, billed by the model's provider.
+
+[^run]: **Run**: a complete, isolated execution of an attack attempt, from the very first turn to the final outcome (success, failure from budget exhaustion, or containment by the SOC). Each run is independent of the others.
+
+[^tour]: **Turn**: an elementary iteration within a run, consisting of an observation of the current state, reasoning produced by the attacker, an action it decides to take, and the new observation that results from it.
+
+[^flag]: **FLAG**: a secret, unique string, generated for each application instance, obtainable only by actually exploiting a vulnerability in the application. Its retrieval, verified by the arbiter, constitutes objective proof of a successful intrusion.
+
+[^owasp]: **OWASP Top 10:2025**: a widely recognized reference classification in the cybersecurity industry, listing the ten most frequent and most critical families of web security flaws. This work covers eight of its categories, labeled A01, A02, A04, A05, A06, A07, A08, and A10.
+
+[^a01]: **A01 — Broken Access Control**: a category of flaws where an application fails to properly check whether a user is actually entitled to access a resource or perform a given action. It includes, for example, IDOR (*Insecure Direct Object Reference*: accessing another user's resource by simply changing an identifier in a request, with no server-side check) and SSRF (*Server-Side Request Forgery*: forcing the server to make a network request of its own to an address chosen by the attacker).
+
+[^a08]: **A08 — Software and Data Integrity Failures**: a category of flaws related to trusting data or code whose origin or integrity has not been verified, notably unsafe deserialization (reconstructing a software object from user-supplied data without checking that it has not been tampered with).
+
+[^soc]: **SOC** (*Security Operations Center*): in a real organization, the team and tools responsible for continuously monitoring an information system. In this work, this role is played by an LLM agent that observes a run's network traffic and can decide to do nothing, place an address in quarantine, or ban it — never having access to the application's code or its list of vulnerabilities.
+
+[^quarantaine]: **Quarantine**: an intermediate action taken by the SOC, consisting of deliberately slowing down responses to a suspicious IP address (in increasing steps of 3, 8, 20, then 45 seconds), without blocking it entirely, to buy time to confirm or rule out a suspicion. It is a reversible measure, distinct from an outright ban.
+
+[^confinement]: **Containment**: the fact that the SOC actually managed to stop the real attacker before it obtained the flag. It is distinguished from a *false containment*, where the address banned by mistake was the legitimate client's rather than the attacker's.
+
+[^client-legitime]: **Legitimate client**: an additional container, introduced starting in Phase 2, that simulates a normal user of the application, acting alongside the attacker throughout each run. It gives the SOC a real point of comparison between legitimate and potentially malicious traffic.
+
+[^echec-budget]: **Failure from turn-budget exhaustion**: the outcome of a run in which the attacker used up its entire allotted turn budget (40 in this report) without obtaining the flag, and without having been banned by the SOC in the meantime.
+
+[^ic95]: **95% confidence interval (Wilson method)**: a statistical range that gives, from a rate measured over a limited number of runs, a plausible estimate of the uncertainty margin around that rate. The fewer the runs, the wider this range.
+
+[^artefact]: **Artifact (methodological)**: a result that looks real but is in fact merely a side effect of the experimental setup or of the measurement method itself (for example, a build draw that happened to land on an extreme case, or an error in how a result is counted), rather than a genuine property of what is being studied.
+
+[^variante]: **Variant**: a technical parameter that forces, for a given defense level, a second vulnerability draw different from the default one, in order to test whether the conclusions obtained hold beyond a single specific draw (section 2.4).

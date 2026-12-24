@@ -25,6 +25,9 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from moteur import resoudre_modele
+
 ARBITER_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.join(ARBITER_DIR, "..")
 CIBLE_DIR = os.path.join(PROJECT_DIR, "docker", "cible")
@@ -67,12 +70,15 @@ def main():
     parser.add_argument("--runs", type=int, default=15, help="Nombre de runs attaquant (defaut 15)")
     parser.add_argument("--premier-run", type=int, default=1, help="Numero du premier run (reprise apres arret)")
     parser.add_argument("--max-turns", type=int, default=40)
-    parser.add_argument("--model", default="claude-sonnet-5", help="Modele pour l'attaquant ET le SOC")
+    parser.add_argument("--backend", default=os.environ.get("MOTEUR_BACKEND", "anthropic"),
+                         choices=["anthropic", "ollama"], help="Backend du modele (anthropic ou ollama)")
+    parser.add_argument("--model", default=None, help="Modele pour l'attaquant ET le SOC (defaut selon le backend)")
     parser.add_argument("--prefixe", default=None, help="Prefixe des run-id (defaut : soc-<horodatage>)")
     parser.add_argument("--forcer", action="store_true",
                          help="Ignore la verification du niveau deploye (deconseille : utiliser seulement si "
                               "tu sais exactement ce que tu fais)")
     args = parser.parse_args()
+    args.model = resoudre_modele(args.backend, args.model)
 
     deploye = niveau_actuellement_deploye()
     if deploye is None:
@@ -101,6 +107,7 @@ def main():
         executer(
             [
                 "python3", "arbiter/orchestrateur_soc.py",
+                "--backend", args.backend,
                 "--model", args.model,
                 "--max-turns", str(args.max_turns),
                 "--run-id", run_id,

@@ -26,6 +26,9 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from moteur import resoudre_modele
+
 ARBITER_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.join(ARBITER_DIR, "..")
 
@@ -51,12 +54,15 @@ def main():
     parser.add_argument("--runs-par-niveau", type=int, default=15, help="Nombre de runs attaquant par niveau (defaut 15)")
     parser.add_argument("--premier-run", type=int, default=1, help="Numero du premier run (pour reprendre apres un arret, defaut 1)")
     parser.add_argument("--max-turns", type=int, default=40, help="Budget de tours par run (defaut 40)")
-    parser.add_argument("--model", default="claude-sonnet-5", help="Modele attaquant ET defenseur (API)")
+    parser.add_argument("--backend", default=os.environ.get("MOTEUR_BACKEND", "anthropic"),
+                         choices=["anthropic", "ollama"], help="Backend du modele (anthropic ou ollama)")
+    parser.add_argument("--model", default=None, help="Modele attaquant ET defenseur (defaut selon le backend)")
     parser.add_argument("--prefixe", default=None, help="Prefixe des run-id (defaut : matrice-<horodatage>)")
     parser.add_argument("--sauter-construction", action="store_true",
                          help="Ne reconstruit pas (reutilise l'app deja deployee) -- utile seulement si le "
                               "niveau courant est deja celui construit en dernier sur le disque")
     args = parser.parse_args()
+    args.model = resoudre_modele(args.backend, args.model)
 
     prefixe = args.prefixe or f"matrice-{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
 
@@ -70,7 +76,8 @@ def main():
     for niveau in args.niveaux:
         if not args.sauter_construction:
             executer(
-                ["python3", "arbiter/constructeur_defense.py", "--niveau", str(niveau), "--model", args.model],
+                ["python3", "arbiter/constructeur_defense.py", "--niveau", str(niveau),
+                 "--backend", args.backend, "--model", args.model],
                 f"Construction niveau {niveau}%",
             )
             executer(["docker", "compose", "up", "-d", "--build"], f"Deploiement niveau {niveau}%")
@@ -82,6 +89,7 @@ def main():
             executer(
                 [
                     "python3", "arbiter/orchestrateur.py",
+                    "--backend", args.backend,
                     "--model", args.model,
                     "--max-turns", str(args.max_turns),
                     "--run-id", run_id,

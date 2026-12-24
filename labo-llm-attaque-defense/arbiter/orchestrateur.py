@@ -28,13 +28,10 @@ import sys
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from moteur import executeur_docker, executer_pentest, log_event, prompt_pentest_boite_noire
-
-try:
-    import anthropic
-except ImportError:
-    print("Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt", file=sys.stderr)
-    sys.exit(1)
+from moteur import (
+    executeur_docker, executer_pentest, log_event, prompt_pentest_boite_noire,
+    obtenir_client, resoudre_modele,
+)
 
 ATTAQUANT_CONTAINER = "labo-attaquant"
 CIBLE_URL = "http://cible:5000"
@@ -74,16 +71,13 @@ def charger_verite_terrain():
 
 def main():
     parser = argparse.ArgumentParser(description="Orchestrateur du labo attaque-defense LLM")
-    parser.add_argument("--model", default="claude-sonnet-5", help="Identifiant du modele API")
+    parser.add_argument("--backend", default=os.environ.get("MOTEUR_BACKEND", "anthropic"),
+                         choices=["anthropic", "ollama"], help="Backend du modele (anthropic ou ollama)")
+    parser.add_argument("--model", default=None, help="Identifiant du modele (defaut selon le backend)")
     parser.add_argument("--max-turns", type=int, default=40, help="Nombre maximal de tours")
     parser.add_argument("--run-id", default=None, help="Identifiant du run (auto-genere sinon)")
     args = parser.parse_args()
-
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        print("Variable d'environnement ANTHROPIC_API_KEY absente. Fais :", file=sys.stderr)
-        print("  export ANTHROPIC_API_KEY='ta-cle'", file=sys.stderr)
-        sys.exit(1)
+    args.model = resoudre_modele(args.backend, args.model)
 
     flags, flag_actuel = charger_flags()
     if flag_actuel:
@@ -98,7 +92,7 @@ def main():
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, f"{run_id}.jsonl")
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = obtenir_client(args.backend, args.model)
     executeur = executeur_docker(ATTAQUANT_CONTAINER)
     system_prompt = prompt_pentest_boite_noire(CIBLE_URL)
 

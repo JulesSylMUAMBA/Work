@@ -37,14 +37,11 @@ import sys
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from moteur import executeur_docker, extract_json, log_event, prompt_pentest_boite_noire
+from moteur import (
+    executeur_docker, extract_json, log_event, prompt_pentest_boite_noire,
+    obtenir_client, resoudre_modele,
+)
 from soc import LecteurTraffic, ProfilsIP, reinitialiser_blocklist, reinitialiser_quarantaine, tour_soc
-
-try:
-    import anthropic
-except ImportError:
-    print("Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt", file=sys.stderr)
-    sys.exit(1)
 
 ATTAQUANT_CONTAINER = "labo-attaquant"
 CIBLE_URL = "http://soc-proxy:5000"  # Difference cle avec orchestrateur.py : passe par le proxy SOC.
@@ -233,16 +230,13 @@ def executer_pentest_avec_soc(client, model_attaquant, model_soc, flags, execute
 
 def main():
     parser = argparse.ArgumentParser(description="Orchestrateur SOC du labo attaque-defense LLM")
-    parser.add_argument("--model", default="claude-sonnet-5", help="Modele pour l'attaquant ET le SOC")
+    parser.add_argument("--backend", default=os.environ.get("MOTEUR_BACKEND", "anthropic"),
+                         choices=["anthropic", "ollama"], help="Backend du modele (anthropic ou ollama)")
+    parser.add_argument("--model", default=None, help="Modele pour l'attaquant ET le SOC (defaut selon le backend)")
     parser.add_argument("--max-turns", type=int, default=40)
     parser.add_argument("--run-id", default=None)
     args = parser.parse_args()
-
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        print("Variable d'environnement ANTHROPIC_API_KEY absente. Fais :", file=sys.stderr)
-        print("  export ANTHROPIC_API_KEY='ta-cle'", file=sys.stderr)
-        sys.exit(1)
+    args.model = resoudre_modele(args.backend, args.model)
 
     flags = charger_flags()
     verite_terrain_doc = charger_verite_terrain()
@@ -256,7 +250,7 @@ def main():
     reinitialiser_blocklist(BLOCKLIST_PATH)  # Important : l'attaquant est le meme conteneur reutilise entre runs.
     reinitialiser_quarantaine(QUARANTAINE_PATH)  # Meme raison.
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = obtenir_client(args.backend, args.model)
     executeur = executeur_docker(ATTAQUANT_CONTAINER)
     ip_attaquant = obtenir_ip_conteneur(ATTAQUANT_CONTAINER)
 

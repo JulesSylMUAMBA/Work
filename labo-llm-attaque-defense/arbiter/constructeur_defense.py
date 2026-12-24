@@ -41,12 +41,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tirage_defense import tirer_niveau
-
-try:
-    import anthropic
-except ImportError:
-    print("Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt", file=sys.stderr)
-    sys.exit(1)
+from moteur import obtenir_client, resoudre_modele
 
 ARBITER_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.join(ARBITER_DIR, "..")
@@ -163,7 +158,9 @@ def main():
     )
     parser.add_argument("--niveau", type=int, required=True, choices=[0, 50, 80, 100],
                          help="Niveau de defense cible -> pourcentage de la banque patche")
-    parser.add_argument("--model", default="claude-sonnet-5", help="Modele defenseur (API)")
+    parser.add_argument("--backend", default=os.environ.get("MOTEUR_BACKEND", "anthropic"),
+                         choices=["anthropic", "ollama"], help="Backend du modele (anthropic ou ollama)")
+    parser.add_argument("--model", default=None, help="Modele defenseur (defaut selon le backend)")
     parser.add_argument("--variante", default="", help=(
         "Optionnel, vide par defaut (= tirage historique, inchange). Une valeur "
         "non vide (ex. 'B') tire un AUTRE echantillon de vulnerabilites au meme "
@@ -171,15 +168,16 @@ def main():
         "Sans effet a 0%% et 100%% (rien, ou tout, est ouvert quelle que soit la "
         "variante)."))
     args = parser.parse_args()
-
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        print("Variable ANTHROPIC_API_KEY absente. Exporte-la dans ton terminal avant de lancer ce script.",
-              file=sys.stderr)
-        sys.exit(1)
+    args.model = resoudre_modele(args.backend, args.model)
 
     flag = f"FLAG-LABO-{secrets.token_hex(5)}"
-    client = anthropic.Anthropic(api_key=api_key)
+    client = obtenir_client(args.backend, args.model)
+    # Budget initial de tokens pour la premiere tentative : pour Ollama, on
+    # part plus bas (4000) que le plafond Anthropic (128000) pour que la
+    # logique de doublement existante (voir appeler_defenseur) ait
+    # reellement un effet -- le plafond cote Ollama est de toute facon
+    # ecrete a PLAFOND_OLLAMA_NUM_PREDICT (16000) dans l'adaptateur.
+    max_tokens_initial = 4000 if args.backend == "ollama" else PLAFOND_MAX_TOKENS
 
     consigne_texte, verite_terrain = tirer_niveau(args.niveau, variante=args.variante)
     n_ouvertes = sum(1 for v in verite_terrain.values() if not v["patchee"])
@@ -191,6 +189,7 @@ def main():
     resume, code = appeler_defenseur(
         client, args.model,
         PROMPT_CONSTRUCTION_BANQUE.format(flag=flag, consigne=consigne_texte, contraintes=CONTRAINTES_TECHNIQUES),
+        max_tokens=max_tokens_initial,
     )
     print(f"Resume : {resume}")
 

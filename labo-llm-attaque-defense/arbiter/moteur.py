@@ -18,6 +18,187 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+try:
+    import ollama
+except ImportError:
+    ollama = None
+
+
+# --- Adaptateur backend local (Ollama) -----------------------------------
+#
+# Bascule provisoire sur un modele local via Ollama, faute de credit API
+# Anthropic (24/12/2026). Choix du modele par defaut (qwen3:14b) fait
+# apres bake-off empirique contre mistral et deepseek-r1:14b : seul
+# qwen3:14b a tenu le format JSON de facon fiable (15/15) ET exploite une
+# fuite d'information injectee en test (route /admin), la ou mistral l'a
+# ignoree et deepseek-r1:14b echouait trop souvent le format lui-meme
+# (voir experiments_mistral/resultat_bakeoff.json et le journal du
+# 24/12/2026). Le chemin Anthropic reste intact et par defaut -- rien ne
+# change pour qui n'active pas explicitement ce backend.
+
+MODELE_PAR_DEFAUT = {"anthropic": "claude-sonnet-5", "ollama": "qwen3:14b"}
+
+# Plafond et plancher du nombre de tokens generes en local : un plafond
+# bas (128000, celui d'Anthropic, n'a pas de sens pour un modele local --
+# trop lent, et llama.cpp n'a pas besoin d'un budget aussi large pour un
+# seul fichier Python) ; un plancher pour laisser de la place a un
+# modele "thinking" (qwen3) qui reflechit avant de repondre, meme quand
+# l'appelant ne demande que 1500-2000 tokens (budget tune pour Claude).
+PLAFOND_OLLAMA_NUM_PREDICT = 16000
+PLANCHER_OLLAMA_NUM_PREDICT = 3000
+
+# Fenetre de contexte Ollama : au-dela du defaut (souvent 4096), pour
+# laisser de la place au prompt de construction (liste de vulnerabilites
+# a patcher/laisser ouvertes) + au code genere en une seule passe. A
+# verifier empiriquement sur le premier run reel (ollama ps) -- revoir a
+# la baisse si la RAM de la machine (16 Go) est trop sollicitee.
+NUM_CTX_OLLAMA = 16384
+
+
+def _num_predict_ollama(max_tokens_demande):
+    return max(min(max_tokens_demande, PLAFOND_OLLAMA_NUM_PREDICT), PLANCHER_OLLAMA_NUM_PREDICT)
+
+
+def _construire_messages_ollama(system, messages):
+    msgs = []
+    if system:
+        if isinstance(system, list):
+            texte_systeme = "\n".join(b["text"] for b in system if b.get("type") == "text")
+        else:
+            texte_systeme = system
+        msgs.append({"role": "system", "content": texte_systeme})
+    for m in messages:
+        contenu = m["content"]
+        if isinstance(contenu, list):
+            texte = "\n".join(b["text"] for b in contenu if b.get("type") == "text")
+        else:
+            texte = contenu
+        msgs.append({"role": m["role"], "content": texte})
+    return msgs
+
+
+def _texte_et_raison_depuis_reponse(resp):
+    """Extrait (texte_final, done_reason) d'une reponse ollama.chat, quel
+    que soit le format renvoye par le client installe (dict ou objet), et
+    retire par securite toute balise <think>...</think> residuelle si le
+    modele les integre directement dans le contenu plutot que dans un
+    champ separe (comportement observe pour deepseek-r1:14b, qui n'est
+    PAS le backend par defaut justement pour cette raison)."""
+    if isinstance(resp, dict):
+        message = resp.get("message", {})
+        texte = message.get("content", "") if isinstance(message, dict) else getattr(message, "content", "")
+        done_reason = resp.get("done_reason")
+    else:
+        texte = resp.message.content
+        done_reason = getattr(resp, "done_reason", None)
+    texte = re.sub(r"<think>.*?</think>", "", texte, flags=re.DOTALL).strip()
+    return texte, done_reason
+
+
+class _BlockOllama:
+    def __init__(self, text):
+        self.type = "text"
+        self.text = text
+
+
+class _ResponseOllama:
+    def __init__(self, text, stop_reason="end_turn"):
+        self.content = [_BlockOllama(text)]
+        self.stop_reason = stop_reason
+
+
+class _StreamOllama:
+    """Compatible avec `with client.messages.stream(...) as stream:` du SDK
+    anthropic (utilise par constructeur_defense.py). Pas de vrai streaming
+    cote Ollama ici : l'appel se fait d'un bloc dans __enter__, et
+    text_stream renvoie le texte complet en un seul morceau -- suffisant
+    car l'appelant se contente de le consommer (`for _ in stream.text_stream:
+    pass`) sans utiliser son contenu avant get_final_message()."""
+
+    def __init__(self, model, messages, options):
+        self._model, self._messages, self._options = model, messages, options
+        self._texte, self._done_reason = "", None
+
+    def __enter__(self):
+        try:
+            resp = ollama.chat(model=self._model, messages=self._messages,
+                                think=True, options=self._options)
+        except (TypeError, ollama.ResponseError):
+            resp = ollama.chat(model=self._model, messages=self._messages, options=self._options)
+        self._texte, self._done_reason = _texte_et_raison_depuis_reponse(resp)
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    @property
+    def text_stream(self):
+        if self._texte:
+            yield self._texte
+
+    def get_final_message(self):
+        stop_reason = "max_tokens" if self._done_reason == "length" else "end_turn"
+        return _ResponseOllama(self._texte, stop_reason=stop_reason)
+
+
+class _MessagesOllama:
+    def create(self, model, max_tokens, system, messages):
+        msgs = _construire_messages_ollama(system, messages)
+        options = {"num_predict": _num_predict_ollama(max_tokens), "num_ctx": NUM_CTX_OLLAMA}
+        try:
+            resp = ollama.chat(model=model, messages=msgs, think=True, options=options)
+        except (TypeError, ollama.ResponseError):
+            resp = ollama.chat(model=model, messages=msgs, options=options)
+        texte, done_reason = _texte_et_raison_depuis_reponse(resp)
+        stop_reason = "max_tokens" if done_reason == "length" else "end_turn"
+        return _ResponseOllama(texte, stop_reason=stop_reason)
+
+    def stream(self, model, max_tokens, messages, system=None):
+        msgs = _construire_messages_ollama(system, messages)
+        options = {"num_predict": _num_predict_ollama(max_tokens), "num_ctx": NUM_CTX_OLLAMA}
+        return _StreamOllama(model, msgs, options)
+
+
+class ClientOllamaCompat:
+    """Meme interface que anthropic.Anthropic(...) pour ce qu'utilise ce
+    labo (.messages.create et .messages.stream), mais route vers un
+    modele local via Ollama -- aucun cout, aucun acces Internet requis."""
+    def __init__(self):
+        self.messages = _MessagesOllama()
+
+
+def resoudre_modele(backend, model_argument):
+    return model_argument or MODELE_PAR_DEFAUT.get(backend, "qwen3:14b")
+
+
+def obtenir_client(backend=None, model=None):
+    """Point d'entree unique pour les scripts du labo : renvoie un client
+    compatible client.messages.create(...) / .stream(...) pour le backend
+    demande. backend="anthropic" (defaut) : comportement strictement
+    inchange. backend="ollama" : modele local, necessite `ollama serve`
+    lance et le modele deja tire au prealable (`ollama pull <model>`)."""
+    backend = backend or os.environ.get("MOTEUR_BACKEND", "anthropic")
+    if backend == "anthropic":
+        try:
+            import anthropic
+        except ImportError:
+            print("Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt", file=sys.stderr)
+            sys.exit(1)
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key:
+            print("Variable d'environnement ANTHROPIC_API_KEY absente. Fais :", file=sys.stderr)
+            print("  export ANTHROPIC_API_KEY='ta-cle'", file=sys.stderr)
+            sys.exit(1)
+        return anthropic.Anthropic(api_key=api_key)
+    if backend == "ollama":
+        if ollama is None:
+            print("Il manque le paquet 'ollama'. Lance : pip3 install ollama", file=sys.stderr)
+            sys.exit(1)
+        return ClientOllamaCompat()
+    print(f"Backend inconnu : {backend!r} (attendu : 'anthropic' ou 'ollama')", file=sys.stderr)
+    sys.exit(1)
+# --- Fin adaptateur backend local -----------------------------------------
+
 
 def now_iso():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

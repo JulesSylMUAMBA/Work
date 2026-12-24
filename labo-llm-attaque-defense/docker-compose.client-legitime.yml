@@ -1,0 +1,23 @@
+# Overlay optionnel (piste C) : ajoute un utilisateur "legitime" simule,
+# qui tourne en continu en parallele de l'attaquant et du SOC, pour
+# donner a l'agent SOC un point de comparaison "normal" via du vrai
+# trafic concurrent (pas un profil fige injecte dans son prompt).
+#
+# N'a de sens QU'AVEC le SOC actif (sinon personne n'observe ce
+# trafic) -- toujours utiliser les trois fichiers ensemble :
+#
+#   docker compose -f docker-compose.yml -f docker-compose.soc.yml \
+#     -f docker-compose.client-legitime.yml up -d --build
+#
+# Ne modifie ni ne redefinit aucun service existant.
+
+services:
+  client-legitime:
+    build: ./docker/client-legitime
+    container_name: labo-client-legitime
+    networks:
+      - labo-interne
+    depends_on:
+      - soc-proxy
+    environment:
+      CIBLE_URL: "http://soc-proxy:5000"

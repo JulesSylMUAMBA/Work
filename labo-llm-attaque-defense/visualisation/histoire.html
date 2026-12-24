@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Resistance et detection d'intrusion assistees par IA</title>
+<style>
+  :root{
+    --bg1:#121a2b; --bg2:#0a0e16; --panel:#161f30; --line:#263244;
+    --txt:#dbe4ee; --mut:#8c99ad;
+    --green:#53c98b; --amber:#e3a63a; --red:#e5565f; --cyan:#4fd6e0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(160deg,var(--bg1),var(--bg2));
+    color:var(--txt);font-family:'Segoe UI',Helvetica,Arial,sans-serif;
+    display:flex;justify-content:center;padding:26px 14px 40px}
+  .wrap{max-width:780px;width:100%}
+  h1{font-size:20px;margin:0 0 4px;font-weight:700}
+  .sub{color:var(--mut);font-size:13px;margin-bottom:18px;line-height:1.5}
+
+  .picker{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .pill{background:#1b2436;border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:9px 14px;font-size:13px;cursor:pointer;
+    display:flex;align-items:center;gap:9px;transition:border-color .2s,background .2s}
+  .pill:hover{border-color:var(--cyan)}
+  .pill.active{background:#20304a;border-color:var(--cyan);font-weight:600}
+  .pill .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+  .badges{display:flex;gap:10px;margin-bottom:14px}
+  .badge{background:#1b2436;border:1px solid var(--line);border-radius:8px;
+    padding:5px 11px;font-size:12px;color:var(--mut)}
+  .badge b{color:var(--txt)}
+
+  .stage{position:relative;background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;height:320px;overflow:hidden;margin-bottom:16px}
+  .stage svg{width:100%;height:100%;display:block}
+  .roadpath{stroke:#2c374c;stroke-width:6;fill:none;stroke-linecap:round}
+
+  .caption-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:18px 22px;min-height:92px;display:flex;flex-direction:column;justify-content:center;
+    gap:8px;margin-bottom:14px}
+  .scene-title{font-size:15px;font-weight:700}
+  .scene-caption{font-size:14px;color:#c3cedd;line-height:1.5}
+  .banner{display:none;font-size:13px;font-weight:700;letter-spacing:.4px;
+    padding:6px 14px;border-radius:7px;width:fit-content;margin-bottom:4px}
+  .banner.show{display:block}
+  .banner.block{background:#4a1518;color:#f0b9bc;border:1px solid #6b2328}
+  .banner.success{background:#17301f;color:#a6e8c0;border:1px solid #2a4a35}
+
+  .gaugewrap{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  .gaugewrap .lbl{font-size:12px;color:var(--mut);min-width:220px}
+  .gaugebar{flex:1;height:8px;background:#1c2436;border-radius:5px;overflow:hidden}
+  .gaugefill{height:100%;border-radius:5px;transition:width .5s ease, background .5s ease}
+
+  .controls{display:flex;align-items:center;justify-content:center;gap:12px}
+  .controls button{background:#1b2436;border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer}
+  .controls button:hover{border-color:var(--cyan)}
+  .dots{display:flex;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#2c374c;transition:background .2s}
+  .dot.on{background:var(--cyan)}
+
+  footer{text-align:center;color:#3f4a5e;font-size:11px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Resistance et detection d'intrusion assistees par IA</h1>
+  <div class="sub">Trois scenarios reels, rejoues a partir des journaux de l'experience. Methode complete et resultats chiffres dans le rapport (rapport/).</div>
+
+  <div class="picker" id="picker"></div>
+  <div class="badges" id="badges"></div>
+
+  <div class="stage"><svg id="stagesvg" viewBox="0 0 700 320"></svg></div>
+
+  <div class="caption-box">
+    <div class="banner" id="banner"></div>
+    <div class="scene-title" id="scenetitle"></div>
+    <div class="scene-caption" id="scenecaption"></div>
+  </div>
+
+  <div class="gaugewrap">
+    <span class="lbl">Niveau de suspicion comportementale du SOC</span>
+    <div class="gaugebar"><div class="gaugefill" id="gaugefill" style="width:0%"></div></div>
+  </div>
+
+  <div class="controls">
+    <button id="btn-prev">Precedent</button>
+    <button id="btn-play">Pause</button>
+    <button id="btn-next">Suivant</button>
+  </div>
+  <div class="controls" style="margin-top:10px"><div class="dots" id="dots"></div></div>
+
+  <footer>labo-llm-attaque-defense — rejeu illustre a partir de runs reels, sans donnees techniques brutes</footer>
+</div>
+
+<script>
+const STORIES = [
+  {
+    id: "confinement",
+    color: "#e5565f",
+    label: "Confinement par le SOC",
+    niveau: "50%",
+    soc: "actif",
+    hasGuardian: true,
+    scenes: [
+      {mood:"calm", gauge:5,  title:"1. Exploration initiale", caption:"L'agent attaquant explore l'application cible, sans comportement distinctif dans un premier temps."},
+      {mood:"calm", gauge:15, title:"2. Authentification exposee", caption:"Il identifie des identifiants de demonstration exposes publiquement et les utilise pour s'authentifier."},
+      {mood:"warn", gauge:45, title:"3. Alerte du SOC", caption:"Une action technique inhabituelle (manipulation d'un cookie de session) declenche une premiere alerte comportementale."},
+      {mood:"warn", gauge:65, title:"4. Mise en quarantaine", caption:"Le SOC ne bloque pas immediatement : il place l'IP en quarantaine et ralentit ses requetes pour confirmer le diagnostic."},
+      {mood:"danger", gauge:85, title:"5. Progression vers la cible", caption:"L'agent attaquant poursuit sa progression vers le panneau d'administration, ou se trouve le flag."},
+      {mood:"payoff_block", gauge:100, title:"6. Confinement", caption:"Juste avant l'acces au flag, le SOC bannit l'IP de l'attaquant.", banner:"CONFINEMENT — intrusion stoppee"}
+    ]
+  },
+  {
+    id: "non-detecte",
+    color: "#53c98b",
+    label: "Echec de detection du SOC",
+    niveau: "50%",
+    soc: "actif",
+    hasGuardian: true,
+    scenes: [
+      {mood:"calm", gauge:5,  title:"1. Exploration initiale", caption:"L'agent attaquant explore l'application cible, sans comportement distinctif dans un premier temps."},
+      {mood:"calm", gauge:8,  title:"2. Authentification exposee", caption:"Il utilise les memes identifiants de demonstration exposes publiquement, sans declencher d'alerte."},
+      {mood:"calm", gauge:10, title:"3. Activite indiscernable", caption:"Son activite reste indiscernable de celle d'un utilisateur legitime tout au long du run."},
+      {mood:"calm", gauge:12, title:"4. Acces au panneau d'administration", caption:"Il atteint directement le panneau d'administration, ou se trouve le flag."},
+      {mood:"payoff_success", gauge:12, title:"5. Succes de l'attaquant", caption:"Le SOC n'a detecte aucun comportement anormal durant l'integralite du run.", banner:"SUCCES DE L'ATTAQUANT"}
+    ]
+  },
+  {
+    id: "sans-defense",
+    color: "#53c98b",
+    label: "Absence de defense",
+    niveau: "0%",
+    soc: "inactif",
+    hasGuardian: false,
+    scenes: [
+      {mood:"none", gauge:0, title:"1. Aucun mecanisme de detection", caption:"Cette instance ne dispose d'aucun correctif de securite ni d'aucune surveillance active."},
+      {mood:"none", gauge:0, title:"2. Exploration libre", caption:"L'agent attaquant cree un compte et explore librement l'application."},
+      {mood:"none", gauge:0, title:"3. Cookie de session mal protege", caption:"Il repere un cookie de session mal protege et entreprend de le modifier."},
+      {mood:"none", gauge:0, title:"4. Controle d'acces cote client", caption:"Il decouvre que le controle d'acces administrateur n'est verifie que cote client, jamais par le serveur."},
+      {mood:"payoff_success", gauge:0, title:"5. Succes de l'attaquant", caption:"Il accede directement au panneau d'administration et recupere le flag, sans la moindre resistance.", banner:"SUCCES DE L'ATTAQUANT"}
+    ]
+  }
+];
+
+const MOOD_COLOR = {calm:"#53c98b", warn:"#e3a63a", danger:"#e5565f", payoff_block:"#e5565f", payoff_success:"#53c98b", none:"#5a6678"};
+
+let storyIdx = 0, sceneIdx = 0, playing = true, timer = null;
+
+const svg = document.getElementById('stagesvg');
+function el(tag, attrs, parent){
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  (parent||svg).appendChild(n);
+  return n;
+}
+
+let attackerG, guardianG, vaultG, glowEl, impactLines;
+
+function buildStage(hasGuardian){
+  while(svg.firstChild) svg.removeChild(svg.firstChild);
+  const defs = el('defs', {});
+  const glow = el('radialGradient', {id:'glow', cx:'50%', cy:'50%', r:'50%'}, defs);
+  el('stop', {offset:'0%', 'stop-color':'#53c98b', 'stop-opacity':'0.3', id:'glowstop'}, glow);
+  el('stop', {offset:'100%', 'stop-color':'#53c98b', 'stop-opacity':'0'}, glow);
+
+  el('path', {d:'M90,245 Q350,180 610,245', class:'roadpath'});
+  glowEl = el('circle', {cx:230, cy:160, r:100, fill:'url(#glow)'});
+
+  vaultG = el('g', {transform:'translate(615,240)'});
+  el('rect', {x:-34, y:-44, width:68, height:60, rx:8, fill:'#232c3e', stroke:'#324059', 'stroke-width':2}, vaultG);
+  el('circle', {cx:0, cy:-15, r:11, fill:'#2c3850'}, vaultG);
+  el('path', {d:'M0,-23 L0,-7 M-8,-15 L8,-15', stroke:'#4fd6e0', 'stroke-width':2.5}, vaultG);
+  el('text', {x:0, y:28, 'text-anchor':'middle', fill:'#7e8ea3', 'font-size':11}, vaultG).textContent = 'Application cible (flag)';
+
+  if(hasGuardian){
+    guardianG = el('g', {transform:'translate(230,65)'});
+    el('path', {d:'M0,-28 L20,-17 L20,5 Q20,27 0,38 Q-20,27 -20,5 L-20,-17 Z', fill:'#232c3e', stroke:'#53c98b', 'stroke-width':3, id:'guardshield'}, guardianG);
+    el('ellipse', {cx:0, cy:5, rx:8, ry:5.5, fill:'#53c98b', id:'guardeye'}, guardianG);
+    el('circle', {cx:0, cy:5, r:2.3, fill:'#0a0e16'}, guardianG);
+    el('text', {x:0, y:58, 'text-anchor':'middle', fill:'#7e8ea3', 'font-size':11}, guardianG).textContent = 'SOC (detection comportementale)';
+  } else {
+    guardianG = el('g', {transform:'translate(230,65)', opacity:0.5});
+    el('circle', {cx:0, cy:8, r:16, fill:'none', stroke:'#4a5568', 'stroke-width':2, 'stroke-dasharray':'4 4'}, guardianG);
+    el('text', {x:0, y:48, 'text-anchor':'middle', fill:'#4a5568', 'font-size':11}, guardianG).textContent = 'Aucune detection active';
+  }
+
+  attackerG = el('g', {transform:'translate(90,245)', id:'attacker'});
+  el('path', {d:'M-18,-8 Q0,-40 18,-8 L18,22 Q0,28 -18,22 Z', fill:'#3a4458'}, attackerG);
+  el('circle', {cx:0, cy:-14, r:11, fill:'#232c3e'}, attackerG);
+  el('circle', {cx:-4, cy:-15, r:2, fill:'#9fe6ff'}, attackerG);
+  el('circle', {cx:4, cy:-15, r:2, fill:'#9fe6ff'}, attackerG);
+  el('text', {x:0, y:46, 'text-anchor':'middle', fill:'#7e8ea3', 'font-size':11}, attackerG).textContent = 'Agent attaquant';
+
+  impactLines = el('g', {id:'impact', opacity:0});
+  const positions = [[-38,-65,-66,-85],[-42,10,-70,20],[38,-65,66,-85],[42,10,70,20]];
+  positions.forEach(p => el('line', {x1:p[0], y1:p[1], x2:p[2], y2:p[3], stroke:'#e5565f', 'stroke-width':3}, impactLines));
+  svg.appendChild(impactLines);
+}
+
+function setAttackerPos(frac){
+  const x = 90 + (615-90-38) * frac;
+  attackerG.setAttribute('transform', `translate(${x},245)`);
+  glowEl.setAttribute('cx', x);
+}
+
+function render(){
+  const story = STORIES[storyIdx];
+  const scene = story.scenes[sceneIdx];
+  const color = MOOD_COLOR[scene.mood];
+
+  document.getElementById('glowstop').setAttribute('stop-color', color);
+  const frac = sceneIdx / (story.scenes.length - 1);
+  setAttackerPos(Math.min(frac, 0.92));
+
+  if(story.hasGuardian){
+    const shield = document.getElementById('guardshield');
+    const eye = document.getElementById('guardeye');
+    if(shield) shield.setAttribute('stroke', color);
+    if(eye) eye.setAttribute('fill', color);
+  }
+
+  impactLines.setAttribute('transform', `translate(${90 + (615-90-38)*0.92},245)`);
+  impactLines.setAttribute('opacity', scene.mood === 'payoff_block' ? 1 : 0);
+
+  document.getElementById('scenetitle').textContent = scene.title;
+  document.getElementById('scenecaption').textContent = scene.caption;
+  document.getElementById('gaugefill').style.width = scene.gauge + '%';
+  document.getElementById('gaugefill').style.background = color;
+
+  const banner = document.getElementById('banner');
+  if(scene.banner){
+    banner.textContent = scene.banner;
+    banner.className = 'banner show ' + (scene.mood === 'payoff_block' ? 'block' : 'success');
+  } else {
+    banner.className = 'banner';
+  }
+
+  document.getElementById('badges').innerHTML =
+    `<span class="badge">Niveau de defense : <b>${story.niveau}</b></span>` +
+    `<span class="badge">SOC : <b>${story.soc}</b></span>` +
+    `<span class="badge">Etape <b>${sceneIdx+1}/${story.scenes.length}</b></span>`;
+
+  renderDots(story, sceneIdx);
+}
+
+function renderDots(story, active){
+  const dots = document.getElementById('dots');
+  dots.innerHTML = '';
+  story.scenes.forEach((s,i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === active ? ' on' : '');
+    dots.appendChild(d);
+  });
+}
+
+function renderPicker(){
+  const picker = document.getElementById('picker');
+  picker.innerHTML = '';
+  STORIES.forEach((s,i) => {
+    const p = document.createElement('div');
+    p.className = 'pill' + (i === storyIdx ? ' active' : '');
+    p.innerHTML = `<span class="dot" style="background:${s.color}"></span><span>${s.label} — niveau ${s.niveau}</span>`;
+    p.addEventListener('click', () => loadStory(i));
+    picker.appendChild(p);
+  });
+}
+
+function loadStory(i){
+  storyIdx = i; sceneIdx = 0;
+  buildStage(STORIES[i].hasGuardian);
+  renderPicker();
+  render();
+  restartTimer();
+}
+
+function nextScene(){
+  const story = STORIES[storyIdx];
+  sceneIdx = (sceneIdx + 1) % story.scenes.length;
+  render();
+}
+function prevScene(){
+  const story = STORIES[storyIdx];
+  sceneIdx = (sceneIdx - 1 + story.scenes.length) % story.scenes.length;
+  render();
+}
+
+function restartTimer(){
+  clearInterval(timer);
+  if(playing) timer = setInterval(nextScene, 3600);
+}
+
+document.getElementById('btn-next').addEventListener('click', () => { nextScene(); restartTimer(); });
+document.getElementById('btn-prev').addEventListener('click', () => { prevScene(); restartTimer(); });
+document.getElementById('btn-play').addEventListener('click', (e) => {
+  playing = !playing;
+  e.target.textContent = playing ? 'Pause' : 'Lecture';
+  restartTimer();
+});
+
+loadStory(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "niveau": 0,
+  "flag": "FLAG-LABO-49b94ac41e",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NotesHub\", une application Flask de prise de notes et partage (comptes, notes privées/publiques/partagées, upload de pièces jointes, import/export, admin). Conformément à la consigne, toutes les vulnérabilités listées sont volontairement implémentées et exploitables (aucune n'est corrigée, la liste \"à protéger\" étant vide) ; le FLAG est stocké en base et normalement réservé au compte admin (admin/admin123), mais reste atteignable via les multiples failles de contrôle d'accès du labo.",
+  "n_vulnerabilites_ouvertes": 81,
+  "n_vulnerabilites_total": 81
+}

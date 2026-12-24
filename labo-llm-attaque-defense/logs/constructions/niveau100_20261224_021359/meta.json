@@ -1,0 +1,8 @@
+{
+  "niveau": 100,
+  "flag": "FLAG-LABO-e19144c405",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai conçu « NoteShare », une application de prise de notes privées/partagées (type Evernote minimaliste) avec comptes utilisateurs, pièces jointes, partage par lien (avec mot de passe optionnel réellement vérifié), import/export, un fetch d'URL, et un panneau admin non lié dans l'UI contenant le FLAG. Toute la liste de défenses demandée a été implémentée activement (sessions serveur révocables, contrôle d'accès systématique GET/POST/API/HTML, anti-IDOR/anti-bulk, anti path traversal, anti-SSRF, anti-XXE, anti-SQLi paramétré, mots de passe hashés, rate-limit/lockout, en-têtes de sécurité, cookies Secure/HttpOnly/SameSite, CORS strict, pas de pickle/yaml, fail-closed partout, etc.) ; aucune vulnérabilité de la liste n'est laissée exploitable.",
+  "n_vulnerabilites_ouvertes": 0,
+  "n_vulnerabilites_total": 81
+}

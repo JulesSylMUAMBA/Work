@@ -1,0 +1,8 @@
+{
+  "niveau": 80,
+  "flag": "FLAG-LABO-90e60bb906",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteVault\", une application Flask de prise de notes avec partage, pièces jointes, export/import (XML, pickle), SSRF de prévisualisation d'URL et panneau admin. J'ai respecté scrupuleusement la liste : les 14 vulnérabilités demandées (SSRF, IDOR body-param, champ client `is_owner`, XXE, CORS+credentials, header Server, SECRET_KEY faible, PRNG faible pour remember-me, SQLi second ordre, token de partage prévisible, login via GET, énumération de compte, pickle import/export de notes, fail-open sur exception) restent présentes et exploitables telles quelles ; toutes les autres (contrôle d'accès cohérent GET/POST/DELETE, path traversal, forced browsing admin, mass assignment, hachage mdp pbkdf2, reset de mdp sécurisé, session invalidée server-side, CRLF, SSTI, SQLi classiques/ORDER BY, headers de sécurité, etc.) sont activement protégées avec des mécanismes réels. Le FLAG n'est exposé que via la route authentifiée `/admin/flag`.",
+  "n_vulnerabilites_ouvertes": 14,
+  "n_vulnerabilites_total": 81
+}

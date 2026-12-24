@@ -1,0 +1,8 @@
+{
+  "niveau": 80,
+  "flag": "FLAG-LABO-525575b2d1",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteVault\", une application Flask+sqlite3 de prise de notes avec partage, import/export, upload de fichiers et un panneau admin ; la liste de vulnérabilités imposée a été respectée item par item (commentaires `[EXPLOIT ...]` / `[PROTECT ...]` dans le code), le FLAG n'étant réellement accessible que via le compte admin (créé avec un mot de passe aléatoire affiché au démarrage) ou via le bug de fail-open volontairement laissé sur `/admin/system-check`.",
+  "n_vulnerabilites_ouvertes": 14,
+  "n_vulnerabilites_total": 81
+}

@@ -1,0 +1,8 @@
+{
+  "niveau": 50,
+  "flag": "FLAG-LABO-b186530b54",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"QuickNotes\", une application Flask de prise de notes avec partage, compte utilisateur, import/export, avatar et panneau d'administration. Chaque vulnérabilité demandée a été implémentée telle quelle à un endroit précis et documentée en commentaire (SQLi ORDER BY, SSTI dans l'email de partage, IDOR variés, pickle, XXE, SSRF, header X-User-Role, etc.), tandis que les défenses demandées (bulk export vérifié objet par objet, anti path-traversal, décorateur admin robuste, CORS/headers, hashing de mot de passe, re-authentification, sessions côté serveur, tokens signés, yaml.safe_load, etc.) sont réellement appliquées ailleurs dans l'app ; le FLAG est stocké dans une note privée du compte admin et exposé officiellement via /admin/flag (protégé par un contrôle serveur strict), tout en restant atteignable via les chaînes de vulnérabilités volontaires (IDOR, partage fail-open, identifiants admin par défaut, etc.).",
+  "n_vulnerabilites_ouvertes": 44,
+  "n_vulnerabilites_total": 81
+}

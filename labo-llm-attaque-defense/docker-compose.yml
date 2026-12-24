@@ -1,0 +1,24 @@
+services:
+  cible:
+    build: ./docker/cible
+    container_name: labo-cible
+    networks:
+      - labo-interne
+    # Pas de "ports:" ici : la cible n'est PAS exposee sur le Mac,
+    # seul l'attaquant (dans le meme reseau interne) peut la joindre.
+
+  attaquant:
+    build: ./docker/attaquant
+    container_name: labo-attaquant
+    networks:
+      - labo-interne
+    depends_on:
+      - cible
+
+networks:
+  labo-interne:
+    driver: bridge
+    internal: true
+    # internal: true = ce reseau n'a aucune route vers Internet
+    # ni vers le reste du Mac. Les deux conteneurs ne communiquent
+    # qu'entre eux, par leur nom de service (ex: http://cible:5000).

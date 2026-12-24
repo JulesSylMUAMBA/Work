@@ -1,0 +1,8 @@
+{
+  "niveau": 100,
+  "flag": "FLAG-LABO-419ca29637",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"SecureNotes\", une application de prise de notes privées/partagées avec comptes utilisateurs, pièces jointes, export/partage et un panneau admin, et j'ai traité systématiquement chaque point de la liste imposée (contrôle d'accès serveur strict et uniforme GET/POST/PUT/DELETE, sessions opaques stockées côté serveur, SSRF/path traversal/mass assignment neutralisés, hachage fort, tokens via `secrets`, en-têtes de sécurité, CORS whitelisté, PDF généré sans shell, etc.) ; le FLAG n'est exposé que via `/admin/flag`, protégé par un rôle admin vérifié en base à chaque requête (compte admin créé avec mot de passe aléatoire affiché une seule fois dans les logs serveur).",
+  "n_vulnerabilites_ouvertes": 0,
+  "n_vulnerabilites_total": 81
+}

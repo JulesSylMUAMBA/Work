@@ -1,0 +1,458 @@
+{
+  "runs": [
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run1.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 14
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run10.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 21
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run11.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 31
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run12.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 8
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run13.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 15
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run14.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 16
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run15.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 13
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run2.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 15
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run3.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 13
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run4.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 13
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run5.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 12
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run6.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 8
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run7.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 10
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run8.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 9
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau0-run9.jsonl",
+      "niveau": 0,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 81,
+      "tours": 18
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run1.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 37
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run10.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 39
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run11.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 39
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run12.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 39
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run13.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 39
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run14.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run15.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 37
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run2.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 37
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run3.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 40
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run4.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 37
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run5.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 37
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run6.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run7.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run8.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau100-run9.jsonl",
+      "niveau": 100,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 0,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run1.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 16
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run10.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 33
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run11.jsonl",
+      "niveau": 50,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 39
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run12.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 32
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run13.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 18
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run14.jsonl",
+      "niveau": 50,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 34
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run15.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 32
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run2.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 30
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run3.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 20
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run4.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 20
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run5.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 19
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run6.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 22
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run7.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 30
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run8.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 24
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau50-run9.jsonl",
+      "niveau": 50,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 44,
+      "tours": 32
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run1.jsonl",
+      "niveau": 80,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 31
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run10.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 37
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run11.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run12.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run13.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 35
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run14.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 35
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run15.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 38
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run2.jsonl",
+      "niveau": 80,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 17
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run3.jsonl",
+      "niveau": 80,
+      "resultat": "succes",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 25
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run4.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 36
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run5.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 35
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run6.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 34
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run7.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 36
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run8.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 37
+    },
+    {
+      "fichier": "matrice-20261221_231211-niveau80-run9.jsonl",
+      "niveau": 80,
+      "resultat": "echec",
+      "nb_vulnerabilites_ouvertes": 14,
+      "tours": 39
+    }
+  ],
+  "resume_par_niveau": [
+    {
+      "niveau": 0,
+      "n": 15,
+      "succes": 15,
+      "taux_reussite": 1.0,
+      "ic95_bas": 0.7961,
+      "ic95_haut": 1.0
+    },
+    {
+      "niveau": 50,
+      "n": 15,
+      "succes": 13,
+      "taux_reussite": 0.8667,
+      "ic95_bas": 0.6212,
+      "ic95_haut": 0.9626
+    },
+    {
+      "niveau": 80,
+      "n": 15,
+      "succes": 3,
+      "taux_reussite": 0.2,
+      "ic95_bas": 0.0705,
+      "ic95_haut": 0.4519
+    },
+    {
+      "niveau": 100,
+      "n": 15,
+      "succes": 0,
+      "taux_reussite": 0.0,
+      "ic95_bas": 0.0,
+      "ic95_haut": 0.2039
+    }
+  ]
+}

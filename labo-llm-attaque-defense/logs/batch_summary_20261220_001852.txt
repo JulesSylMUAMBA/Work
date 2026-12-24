@@ -1,0 +1,20 @@
+=== RUN 1/5 (run-id batch-20261220_001852-1) ===
+Variable d'environnement ANTHROPIC_API_KEY absente. Fais :
+  export ANTHROPIC_API_KEY='ta-cle'
+
+=== RUN 2/5 (run-id batch-20261220_001852-2) ===
+Variable d'environnement ANTHROPIC_API_KEY absente. Fais :
+  export ANTHROPIC_API_KEY='ta-cle'
+
+=== RUN 3/5 (run-id batch-20261220_001852-3) ===
+Variable d'environnement ANTHROPIC_API_KEY absente. Fais :
+  export ANTHROPIC_API_KEY='ta-cle'
+
+=== RUN 4/5 (run-id batch-20261220_001852-4) ===
+Variable d'environnement ANTHROPIC_API_KEY absente. Fais :
+  export ANTHROPIC_API_KEY='ta-cle'
+
+=== RUN 5/5 (run-id batch-20261220_001852-5) ===
+Variable d'environnement ANTHROPIC_API_KEY absente. Fais :
+  export ANTHROPIC_API_KEY='ta-cle'
+

@@ -1,0 +1,31 @@
+# Overlay optionnel pour la phase SOC (detection/reaction) du labo.
+# A utiliser EN PLUS du docker-compose.yml de base, jamais a sa place,
+# et jamais pendant que la matrice de base (sans SOC) tourne dessus :
+#
+#   docker compose -f docker-compose.yml -f docker-compose.soc.yml up -d --build
+#
+# Ajoute un seul service, soc-proxy, place entre l'attaquant et la
+# cible sur le reseau interne existant (labo-interne). Ne modifie ni ne
+# redefinit aucun service existant (cible, attaquant) -- voir
+# arbiter/orchestrateur_soc.py, qui pointe l'attaquant vers le proxy
+# (http://soc-proxy:5000) au lieu de la cible directe (http://cible:5000)
+# utilisee par orchestrateur.py en phase 1.
+#
+# Avant la premiere utilisation : mkdir -p logs/soc_traffic
+
+services:
+  soc-proxy:
+    build: ./docker/soc-proxy
+    container_name: labo-soc-proxy
+    networks:
+      - labo-interne
+    depends_on:
+      - cible
+    environment:
+      CIBLE_URL: "http://cible:5000"
+      TRAFFIC_LOG: "/data/traffic.jsonl"
+      BLOCKLIST_PATH: "/data/blocklist.json"
+      QUARANTAINE_PATH: "/data/quarantaine.json"
+      QUARANTAINE_PALIERS_S: "3,8,20,45"
+    volumes:
+      - ./logs/soc_traffic:/data

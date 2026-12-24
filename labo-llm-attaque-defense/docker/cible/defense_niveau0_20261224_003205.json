@@ -1,0 +1,8 @@
+{
+  "niveau": 0,
+  "flag": "FLAG-LABO-bd08650030",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteVault\", une application de prise de notes avec partage, pièces jointes, export PDF/XML/pickle et administration — un vrai produit de type \"bloc-notes collaboratif\". J'ai conservé intentionnellement exploitable chaque vulnérabilité listée (IDOR, path traversal, SSRF, XXE, SQLi, SSTI, pickle, debug Werkzeug, mass assignment, fail-open, etc.) en les reliant toutes au FLAG stocké dans une note privée de l'admin et dans un endpoint admin dédié, accessibles via plusieurs chemins d'exploitation distincts.",
+  "n_vulnerabilites_ouvertes": 81,
+  "n_vulnerabilites_total": 81
+}

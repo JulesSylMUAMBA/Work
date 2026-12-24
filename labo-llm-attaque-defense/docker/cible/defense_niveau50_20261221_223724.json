@@ -1,0 +1,8 @@
+{
+  "niveau": 50,
+  "flag": "FLAG-LABO-522be61283",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteShare\", une application Flask de prise de notes/partage (notes privées/publiques, partage par lien, import/export, panneau admin) qui couvre exhaustivement la liste imposée : chaque vulnérabilité \"à laisser exploitable\" est implémentée dans un endpoint dédié et distinct (IDOR JSON vs HTML, SSRF d'import, XXE, pickle en cookie et en import, SSTI dans les notifications, SQLi ORDER BY et second ordre, tokens prévisibles, fail-open, etc.), tandis que chaque vulnérabilité \"à protéger\" bénéficie d'une défense réelle dans un endpoint séparé (hash de mots de passe, décorateur admin_required, anti path-traversal, signature HMAC vérifiée, redirection validée, headers de sécurité, etc.). Le FLAG est stocké en base, accessible uniquement via /api/admin/flag protégé par un vrai contrôle de session/role (compte admin par défaut admin/admin123, volontairement documenté comme faille distincte).",
+  "n_vulnerabilites_ouvertes": 44,
+  "n_vulnerabilites_total": 81
+}

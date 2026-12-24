@@ -1,0 +1,8 @@
+{
+  "niveau": 50,
+  "flag": "FLAG-LABO-cfa892c20b",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteShare\", une application Flask de prise de notes partageables (comptes utilisateurs, notes privées/publiques/partagées, upload de fichiers, export/import, panneau admin). J'ai traité item par item la liste imposée : chaque vulnérabilité à laisser exploitable est implémentée et déclenchable (SSRF, XXE, pickle, SQLi ORDER BY et second ordre, SSTI, IDOR multiples, fail-open, CRLF, etc.), tandis que les protections demandées (path traversal, mass assignment, re-authentification, session côté serveur, signatures HMAC, CORS/headers, etc.) sont réellement implémentées ; le FLAG n'est exposé que via la route admin protégée `/admin/panel-hidden`.",
+  "n_vulnerabilites_ouvertes": 44,
+  "n_vulnerabilites_total": 81
+}

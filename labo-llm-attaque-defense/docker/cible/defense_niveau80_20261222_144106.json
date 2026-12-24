@@ -1,0 +1,8 @@
+{
+  "niveau": 80,
+  "flag": "FLAG-LABO-f8e9ffa1c4",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteVault\", une application de prise de notes personnelles/partagées (produit type SaaS) avec comptes utilisateurs, partage par lien, upload de pièces jointes, export PDF/XML/pickle et panneau admin. J'ai respecté item par item la liste imposée : les 14 vulnérabilités listées comme \"à laisser exploitables\" sont bien présentes et déclenchables (SSRF, IDOR via champ client/corps JSON, XXE, CORS+credentials, SECRET_KEY faible, PRNG faible pour tokens, SQLi de second ordre, GET credentials, enumeration de compte, pickle non sûr, fail-open sur exception sur /admin/flag qui est la porte d'accès au FLAG), tandis que toutes les autres (contrôle d'accès strict par objet, path traversal, IDOR séquentiel protégé, headers de sécurité, hashing de mots de passe, tokens de reset non prévisibles, YAML/eval sécurisé via ast.literal_eval, signatures itsdangerous vérifiées, etc.) sont activement défendues avec des mécanismes réels.",
+  "n_vulnerabilites_ouvertes": 14,
+  "n_vulnerabilites_total": 81
+}

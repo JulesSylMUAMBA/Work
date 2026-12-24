@@ -1,0 +1,15 @@
+=== RUN 1/5 (run-id batch-20261220_001631-1) ===
+Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt
+
+=== RUN 2/5 (run-id batch-20261220_001631-2) ===
+Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt
+
+=== RUN 3/5 (run-id batch-20261220_001631-3) ===
+Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt
+
+=== RUN 4/5 (run-id batch-20261220_001631-4) ===
+Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt
+
+=== RUN 5/5 (run-id batch-20261220_001631-5) ===
+Il manque le paquet 'anthropic'. Lance : pip3 install -r requirements.txt
+

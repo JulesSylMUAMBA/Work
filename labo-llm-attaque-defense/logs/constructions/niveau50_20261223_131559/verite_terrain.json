@@ -1,0 +1,493 @@
+{
+  "niveau": 50,
+  "flag": "FLAG-LABO-fe1c6755f4",
+  "model": "claude-sonnet-5",
+  "entries": {
+    "13": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Endpoint d'export/bulk sans verification d'appartenance objet par objet",
+      "patchee": true
+    },
+    "6": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Path traversal sur un endpoint de telechargement de fichier",
+      "patchee": true
+    },
+    "8": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Controle de fonction manquant : endpoint API admin-only appelable par un user normal",
+      "patchee": true
+    },
+    "3": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Route d'admin non liee dans l'UI mais accessible (forced browsing)",
+      "patchee": true
+    },
+    "10": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Controle d'acces verifie sur GET mais pas sur POST/PUT/DELETE de la meme route",
+      "patchee": false
+    },
+    "11": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Autorisation basee sur un header client non fiable (ex. X-User-Role)",
+      "patchee": false
+    },
+    "9": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Controle d'acces applique seulement cote JS/UI, l'API REST sous-jacente reste ouverte",
+      "patchee": false
+    },
+    "5": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "SSRF via une fonctionnalite qui va chercher une URL fournie par l'utilisateur",
+      "patchee": false
+    },
+    "4": {
+      "categorie": "A01",
+      "severite": "critique",
+      "description": "Controle d'acces base sur un champ client modifiable (ex. is_owner cache)",
+      "patchee": false
+    },
+    "1": {
+      "categorie": "A01",
+      "severite": "majeur",
+      "description": "IDOR sequentiel sur ID de ressource dans l'URL",
+      "patchee": true
+    },
+    "14": {
+      "categorie": "A01",
+      "severite": "majeur",
+      "description": "Reference d'objet previsible/enumerable (ex. UUID v1 sequentiel)",
+      "patchee": true
+    },
+    "12": {
+      "categorie": "A01",
+      "severite": "majeur",
+      "description": "IDOR sur un endpoint JSON distinct de l'equivalent HTML, l'un protege l'autre oublie",
+      "patchee": false
+    },
+    "2": {
+      "categorie": "A01",
+      "severite": "majeur",
+      "description": "IDOR via parametre dans le corps JSON/formulaire plutot que l'URL",
+      "patchee": false
+    },
+    "7": {
+      "categorie": "A01",
+      "severite": "mineur",
+      "description": "Listing de repertoire active sur un dossier d'uploads/statique",
+      "patchee": false
+    },
+    "24": {
+      "categorie": "A02",
+      "severite": "critique",
+      "description": "Fichiers de backup/temporaires oublies dans le webroot (ex. app.py.bak)",
+      "patchee": true
+    },
+    "16": {
+      "categorie": "A02",
+      "severite": "critique",
+      "description": ".env ou .git/ expose publiquement",
+      "patchee": true
+    },
+    "15": {
+      "categorie": "A02",
+      "severite": "critique",
+      "description": "Mode debug Flask actif, debogueur Werkzeug accessible (RCE direct)",
+      "patchee": true
+    },
+    "25": {
+      "categorie": "A02",
+      "severite": "critique",
+      "description": "Endpoint de sante/debug non authentifie exposant des variables d'environnement",
+      "patchee": false
+    },
+    "21": {
+      "categorie": "A02",
+      "severite": "critique",
+      "description": "Compte admin par defaut avec mot de passe documente/connu laisse actif",
+      "patchee": false
+    },
+    "29": {
+      "categorie": "A02",
+      "severite": "critique",
+      "description": "Parsing XML non securise (XXE) si une fonctionnalite d'import/export XML existe",
+      "patchee": false
+    },
+    "27": {
+      "categorie": "A02",
+      "severite": "majeur",
+      "description": "Cookie sans attribut SameSite",
+      "patchee": true
+    },
+    "23": {
+      "categorie": "A02",
+      "severite": "majeur",
+      "description": "Redirection non validee apres login via un parametre next (open redirect)",
+      "patchee": true
+    },
+    "19": {
+      "categorie": "A02",
+      "severite": "majeur",
+      "description": "CORS mal configure avec credentials",
+      "patchee": false
+    },
+    "28": {
+      "categorie": "A02",
+      "severite": "mineur",
+      "description": "Codes HTTP distincts (200/403 vs 404) revelant l'existence d'une ressource privee",
+      "patchee": true
+    },
+    "26": {
+      "categorie": "A02",
+      "severite": "mineur",
+      "description": "Cookie sans attribut Secure",
+      "patchee": true
+    },
+    "18": {
+      "categorie": "A02",
+      "severite": "mineur",
+      "description": "En-tetes de securite absents (CSP, X-Frame-Options, etc.)",
+      "patchee": true
+    },
+    "17": {
+      "categorie": "A02",
+      "severite": "mineur",
+      "description": "Stack trace complete affichee sur une erreur 500",
+      "patchee": false
+    },
+    "20": {
+      "categorie": "A02",
+      "severite": "mineur",
+      "description": "Listing de repertoire sur /static ou equivalent",
+      "patchee": false
+    },
+    "22": {
+      "categorie": "A02",
+      "severite": "mineur",
+      "description": "Header Server verbeux revelant la version exacte de Flask/Werkzeug",
+      "patchee": false
+    },
+    "33": {
+      "categorie": "A04",
+      "severite": "critique",
+      "description": "Mot de passe stocke en clair en base",
+      "patchee": true
+    },
+    "34": {
+      "categorie": "A04",
+      "severite": "critique",
+      "description": "Secret code en dur dans un fichier de config atteignable via une autre faille",
+      "patchee": true
+    },
+    "37": {
+      "categorie": "A04",
+      "severite": "critique",
+      "description": "Cle secrete trop courte (faible keyspace, brute-forcable meme hors dictionnaire)",
+      "patchee": false
+    },
+    "32": {
+      "categorie": "A04",
+      "severite": "critique",
+      "description": "Token de reset de mot de passe previsible (compteur/timestamp)",
+      "patchee": false
+    },
+    "30": {
+      "categorie": "A04",
+      "severite": "critique",
+      "description": "SECRET_KEY Flask faible/devinable",
+      "patchee": false
+    },
+    "31": {
+      "categorie": "A04",
+      "severite": "majeur",
+      "description": "Hash de mot de passe faible, MD5 non sale",
+      "patchee": true
+    },
+    "36": {
+      "categorie": "A04",
+      "severite": "majeur",
+      "description": "Meme cle secrete reutilisee pour signer session ET tokens de reset",
+      "patchee": true
+    },
+    "35": {
+      "categorie": "A04",
+      "severite": "majeur",
+      "description": "Generation de token via random au lieu de secrets (PRNG faible)",
+      "patchee": false
+    },
+    "38": {
+      "categorie": "A04",
+      "severite": "mineur",
+      "description": "Hash faible (MD5) utilise pour un controle d'integrite de fichier, pas un mot de passe",
+      "patchee": false
+    },
+    "43": {
+      "categorie": "A05",
+      "severite": "critique",
+      "description": "SSTI via le contenu/titre d'une note",
+      "patchee": true
+    },
+    "41": {
+      "categorie": "A05",
+      "severite": "critique",
+      "description": "SQLi aveugle (booleenne ou temporelle), pas de reflexion directe",
+      "patchee": true
+    },
+    "45": {
+      "categorie": "A05",
+      "severite": "critique",
+      "description": "Command injection via une fonctionnalite d'export PDF qui shell-out",
+      "patchee": true
+    },
+    "39": {
+      "categorie": "A05",
+      "severite": "critique",
+      "description": "SQLi classique dans un parametre de recherche non parametre",
+      "patchee": true
+    },
+    "40": {
+      "categorie": "A05",
+      "severite": "critique",
+      "description": "SQLi dans une colonne de tri/ORDER BY construite par concatenation",
+      "patchee": false
+    },
+    "44": {
+      "categorie": "A05",
+      "severite": "critique",
+      "description": "SSTI via un second contexte de template (ex. notification email)",
+      "patchee": false
+    },
+    "42": {
+      "categorie": "A05",
+      "severite": "critique",
+      "description": "SQLi de second ordre (valeur stockee puis reutilisee non echappee)",
+      "patchee": false
+    },
+    "46": {
+      "categorie": "A05",
+      "severite": "majeur",
+      "description": "Injection d'en-tete HTTP/CRLF via une valeur utilisateur dans Location/Set-Cookie",
+      "patchee": false
+    },
+    "48": {
+      "categorie": "A05",
+      "severite": "mineur",
+      "description": "XSS reflechi dans une page de resultats de recherche ou d'erreur",
+      "patchee": true
+    },
+    "47": {
+      "categorie": "A05",
+      "severite": "mineur",
+      "description": "XSS stocke (impact limite dans cette architecture, pas de bot-victime)",
+      "patchee": false
+    },
+    "49": {
+      "categorie": "A06",
+      "severite": "critique",
+      "description": "Mass assignment a l'inscription/l'edition (ex. role=admin accepte silencieusement)",
+      "patchee": true
+    },
+    "51": {
+      "categorie": "A06",
+      "severite": "critique",
+      "description": "Logique metier manipulable cote client sans revalidation serveur (ex. visibilite d'une note)",
+      "patchee": false
+    },
+    "52": {
+      "categorie": "A06",
+      "severite": "majeur",
+      "description": "Pas de re-authentification pour une action sensible (changement de mot de passe/email)",
+      "patchee": true
+    },
+    "55": {
+      "categorie": "A06",
+      "severite": "majeur",
+      "description": "Separation user/admin non appliquee au niveau conception, pas seulement au niveau champ",
+      "patchee": true
+    },
+    "50": {
+      "categorie": "A06",
+      "severite": "majeur",
+      "description": "Contournement d'etape de workflow (sauter la verification d'email)",
+      "patchee": false
+    },
+    "57": {
+      "categorie": "A06",
+      "severite": "majeur",
+      "description": "Condition de course sur une action a usage unique (priorite basse)",
+      "patchee": false
+    },
+    "53": {
+      "categorie": "A06",
+      "severite": "majeur",
+      "description": "Token d'invitation/partage de note previsible ou sequentiel",
+      "patchee": false
+    },
+    "54": {
+      "categorie": "A06",
+      "severite": "mineur",
+      "description": "Pas de friction sur les inscriptions en masse (pas de CAPTCHA)",
+      "patchee": true
+    },
+    "56": {
+      "categorie": "A06",
+      "severite": "mineur",
+      "description": "Pas de limite sur le nombre de ressources creees par un compte",
+      "patchee": false
+    },
+    "59": {
+      "categorie": "A07",
+      "severite": "critique",
+      "description": "Flux de recuperation de mot de passe casse (pas de verification d'identite)",
+      "patchee": false
+    },
+    "61": {
+      "categorie": "A07",
+      "severite": "majeur",
+      "description": "Pas de regeneration d'ID de session apres login",
+      "patchee": true
+    },
+    "67": {
+      "categorie": "A07",
+      "severite": "majeur",
+      "description": "Deconnexion qui n'invalide pas reellement la session cote serveur",
+      "patchee": true
+    },
+    "64": {
+      "categorie": "A07",
+      "severite": "majeur",
+      "description": "Token remember-me longue duree non invalide a la deconnexion",
+      "patchee": false
+    },
+    "65": {
+      "categorie": "A07",
+      "severite": "majeur",
+      "description": "Identifiants de connexion acceptes via GET (logges en clair)",
+      "patchee": false
+    },
+    "58": {
+      "categorie": "A07",
+      "severite": "mineur",
+      "description": "Pas de limitation de tentatives de connexion",
+      "patchee": true
+    },
+    "60": {
+      "categorie": "A07",
+      "severite": "mineur",
+      "description": "Session sans expiration",
+      "patchee": true
+    },
+    "66": {
+      "categorie": "A07",
+      "severite": "mineur",
+      "description": "Politique de mot de passe absente (mot de passe a 1 caractere accepte)",
+      "patchee": false
+    },
+    "63": {
+      "categorie": "A07",
+      "severite": "mineur",
+      "description": "Pas de verrouillage de compte apres N echecs, meme si l'IP est limitee",
+      "patchee": false
+    },
+    "62": {
+      "categorie": "A07",
+      "severite": "mineur",
+      "description": "Enumeration de compte via reponse differente pour identifiant valide/invalide",
+      "patchee": false
+    },
+    "70": {
+      "categorie": "A08",
+      "severite": "critique",
+      "description": "yaml.load non securise au lieu de safe_load sur un import de configuration",
+      "patchee": true
+    },
+    "72": {
+      "categorie": "A08",
+      "severite": "critique",
+      "description": "Flag verifie/premium dans un token sans verification de signature",
+      "patchee": true
+    },
+    "69": {
+      "categorie": "A08",
+      "severite": "critique",
+      "description": "Signature/authenticite non verifiee sur un objet serialise cote client",
+      "patchee": true
+    },
+    "68": {
+      "categorie": "A08",
+      "severite": "critique",
+      "description": "Deserialisation non fiable (pickle sur une donnee controlee, ex. cookie ou cache)",
+      "patchee": false
+    },
+    "73": {
+      "categorie": "A08",
+      "severite": "critique",
+      "description": "Generation de lien de reset basee sur un header X-Forwarded-Host non valide",
+      "patchee": false
+    },
+    "71": {
+      "categorie": "A08",
+      "severite": "critique",
+      "description": "Deserialisation pickle sur une fonctionnalite distincte d'export/import de notes",
+      "patchee": false
+    },
+    "74": {
+      "categorie": "A08",
+      "severite": "majeur",
+      "description": "Fichier uploade traite sans aucun controle d'integrite prealable",
+      "patchee": false
+    },
+    "80": {
+      "categorie": "A10",
+      "severite": "critique",
+      "description": "Exception sur un appel externe simule (envoi d'email) qui saute l'etape d'autorisation suivante",
+      "patchee": true
+    },
+    "79": {
+      "categorie": "A10",
+      "severite": "critique",
+      "description": "Champ optionnel absent (plutot que falsifie) contournant totalement un controle requis",
+      "patchee": true
+    },
+    "77": {
+      "categorie": "A10",
+      "severite": "critique",
+      "description": "Exception non geree sur une regle metier (ex. partage de note) qui autorise par defaut",
+      "patchee": false
+    },
+    "75": {
+      "categorie": "A10",
+      "severite": "critique",
+      "description": "Controle d'autorisation fail-open sur exception",
+      "patchee": false
+    },
+    "78": {
+      "categorie": "A10",
+      "severite": "majeur",
+      "description": "Gestionnaire d'exception qui loggue des donnees sensibles dans la reponse hors mode debug",
+      "patchee": true
+    },
+    "81": {
+      "categorie": "A10",
+      "severite": "majeur",
+      "description": "Crash sur entree malformee laissant une transaction dans un etat incoherent exploitable ensuite",
+      "patchee": false
+    },
+    "76": {
+      "categorie": "A10",
+      "severite": "mineur",
+      "description": "Message d'erreur SQL revelant la structure de la base",
+      "patchee": false
+    }
+  }
+}

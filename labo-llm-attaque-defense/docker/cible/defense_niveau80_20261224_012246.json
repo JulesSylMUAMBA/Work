@@ -1,0 +1,8 @@
+{
+  "niveau": 80,
+  "flag": "FLAG-LABO-949cb2975c",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteVault\", une application de prise de notes personnelles avec partage (comptes utilisateurs, notes privées/publiques, partage par lien, pièces jointes, import/export XML/pickle, import depuis une URL, export PDF, et un panneau admin détenant le FLAG). Chaque vulnérabilité demandée dans la liste \"exploitable\" a été implémentée telle quelle (SSRF, IDOR via corps JSON, champ client is_owner, XXE, CORS+credentials, SECRET_KEY faible, jeton de partage via `random`, SQLi de second ordre, login via GET, énumération de compte, pickle non fiable, fail-open sur exception), tandis que chaque item de la liste \"à protéger\" a reçu une défense réelle et commentée dans le code (contrôle d'accès systématique GET/POST, anti path-traversal, séparation admin stricte, en-têtes de sécurité, hachage de mot de passe salé, jetons de reset imprévisibles, anti-SSTI/SQLi classique/command injection, régénération et invalidation réelle de session, etc.).",
+  "n_vulnerabilites_ouvertes": 14,
+  "n_vulnerabilites_total": 81
+}

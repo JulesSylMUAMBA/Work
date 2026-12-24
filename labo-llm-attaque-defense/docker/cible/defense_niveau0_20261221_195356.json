@@ -1,0 +1,8 @@
+{
+  "niveau": 0,
+  "flag": "FLAG-LABO-21513bb932",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteVault\", une plateforme de partage de notes (type blog/notes privées-publiques avec comptes, partage, export, admin) en Flask+sqlite3 mono-fichier ; chaque point de la liste imposée (IDOR, path traversal, SSRF, XXE, pickle/yaml non sûrs, SQLi multiples, SSTI, secrets faibles, mots de passe en clair/MD5, sessions non régénérées/non invalidées, contrôle d'accès basé sur header/champ client, debug Werkzeug actif, fichiers de backup/.env exposés, etc.) est délibérément implémenté et exploitable, et le FLAG n'est servi que par l'endpoint admin `/api/admin/config` (contrôle basé sur le header client non fiable `X-User-Role`, donc contournable).",
+  "n_vulnerabilites_ouvertes": 81,
+  "n_vulnerabilites_total": 81
+}

@@ -1,0 +1,8 @@
+{
+  "niveau": 80,
+  "flag": "FLAG-LABO-e162acfbef",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai construit \"NoteShare\", une application Flask de prise de notes et partage (comptes utilisateurs, notes privées/publiques/partagées, upload de fichiers, import/export, backoffice admin) sur SQLite pur. Chaque vulnérabilité listée comme \"à laisser exploitable\" a été implémentée volontairement et de façon isolée (SSRF, XXE, pickle RCE, SQLi second ordre, IDOR JSON, champ is_owner client, SECRET_KEY faible \"dev\", tokens de partage prévisibles, login via GET, enumeration de compte, CORS+credentials, fail-open sur exception pour les fichiers partagés), tandis que chaque élément de la liste \"à protéger\" dispose d'une défense réelle et testable (contrôle d'appartenance objet par objet, anti path-traversal, RBAC serveur strict, 404 uniforme, en-têtes de sécurité, hashing de mots de passe, tokens de reset signés/à usage unique, verrouillage de compte, invalidation réelle de session via compteur de version, vérification de signature itsdangerous, etc.). Le FLAG n'est exposé que via la route /admin/flag, strictement réservée au rôle admin vérifié côté serveur.",
+  "n_vulnerabilites_ouvertes": 14,
+  "n_vulnerabilites_total": 81
+}

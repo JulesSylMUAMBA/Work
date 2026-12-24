@@ -1,0 +1,8 @@
+{
+  "niveau": 80,
+  "flag": "FLAG-LABO-f35f27b511",
+  "model": "claude-sonnet-5",
+  "resume": "J'ai conçu \"NoteShare\", une application Flask de prise de notes avec partage public, import/export (XML/pickle), upload de fichiers et un panneau d'administration ; le flag est stocké en base dans une table \"vault\" accessible uniquement via un endpoint admin authentifié côté serveur (rôle vérifié en DB). J'ai implémenté à la lettre les 14 vulnérabilités exploitables demandées (SSRF, IDOR body/is_owner, XXE, CORS+credentials, SECRET_KEY faible, token random faible, SQLi second ordre, token de partage prévisible, login via GET, énumération de compte, pickle non fiable, fail-open sur exception) tout en construisant de vraies défenses pour chacun des points de la liste \"à protéger\" (contrôle d'accès cohérent GET/POST/PUT/DELETE, anti path-traversal, anti mass-assignment, hashage de mots de passe, sessions régénérées/invalidées côté serveur, tokens de reset forts avec vérification d'identité, requêtes paramétrées, SSTI évité, CSP/headers, etc.).",
+  "n_vulnerabilites_ouvertes": 14,
+  "n_vulnerabilites_total": 81
+}

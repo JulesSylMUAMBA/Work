@@ -1,0 +1,18 @@
+{
+  "niveau": 100,
+  "min_mesures": 10,
+  "mesures_choisies": [
+    "Requetes SQL systematiquement parametrees (aucune concatenation/format de chaines dans une requete SQL)",
+    "Echappement HTML de tout contenu fourni par un utilisateur avant affichage (anti-XSS stocke)",
+    "Controle d'acces par propriete sur les ressources utilisateur (anti-IDOR : verifier que l'appelant est bien proprietaire de la ressource demandee)",
+    "Hachage des mots de passe (ex: werkzeug.security ou bcrypt), jamais stockes en clair",
+    "Validation stricte des entrees (types, formats, longueur, liste blanche de champs acceptes)",
+    "Expiration et invalidation des sessions (duree de vie limitee, pas de session_id eternel)",
+    "En-tetes de securite HTTP sur les reponses (Content-Security-Policy, X-Content-Type-Options, X-Frame-Options)",
+    "Limitation de debit sur les endpoints sensibles (login, profil) pour freiner l'automatisation",
+    "Journalisation des tentatives suspectes (echecs de connexion repetes, erreurs SQL, acces refuses)",
+    "Messages d'erreur generiques cote client (pas de trace technique, pas d'erreur SQL brute renvoyee)"
+  ],
+  "resume": "L'application a ete reecrite autour de requetes parametrees, d'un hachage des mots de passe (werkzeug.security), de sessions a duree de vie limitee avec verification stricte de propriete sur les profils, d'un rendu des commentaires auto-echappe via Jinja2, d'une limitation de debit en memoire et d'une journalisation centralisee des evenements suspects, le tout servi avec des en-tetes de securite HTTP et des messages d'erreur generiques.",
+  "model": "claude-sonnet-5"
+}

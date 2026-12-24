@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Labo LLM attaque / defense — rejeu de runs</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121823; --panel2:#0e141d; --line:#263244;
+    --txt:#dbe4ee; --mut:#7e8ea3; --cyan:#4fd6e0; --amber:#e3a63a;
+    --red:#e5565f; --green:#53c98b; --violet:#9a7ff0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 700px at 50% -10%, #152030 0%, var(--bg) 60%);
+    color:var(--txt);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;padding:28px 18px 40px}
+  .wrap{max-width:980px;margin:0 auto}
+  header{margin-bottom:14px}
+  h1{font-size:19px;margin:0 0 4px;letter-spacing:.2px;font-weight:600}
+  .sub{color:var(--mut);font-size:13px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;margin-left:8px;
+    border:1px solid currentColor}
+  .badge.run{color:var(--cyan)}
+  .picker{display:flex;align-items:center;gap:10px;margin:14px 0}
+  .picker label{font-size:12px;color:var(--mut)}
+  .picker select{flex:1;background:#1a2230;color:var(--txt);border:1px solid var(--line);border-radius:8px;
+    font-size:13px;padding:7px 9px}
+  .stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    height:360px;margin-bottom:14px;overflow:hidden}
+  .stage svg{width:100%;height:100%;display:block}
+  .node-label{font-size:11px;fill:var(--txt);text-anchor:middle;font-weight:600}
+  .node-sub{font-size:9px;fill:var(--mut);text-anchor:middle}
+  .node-circle{transition:filter .25s, opacity .4s}
+  .node-banned{opacity:.35;filter:grayscale(1)}
+  .hidden{display:none}
+  .link{stroke:var(--line);stroke-width:2;fill:none}
+  .link-active{stroke:var(--cyan);stroke-width:2.4}
+  .link-quarantine{stroke:var(--amber);stroke-dasharray:5 5;animation:dash 1s linear infinite}
+  .link-ban{stroke:var(--red);stroke-dasharray:3 6}
+  @keyframes dash{to{stroke-dashoffset:-20}}
+  .packet{transition:cx .5s ease, cy .5s ease, fill .2s}
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .panel{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:130px}
+  .panel h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut)}
+  .panel p{margin:0 0 6px;font-size:13px;line-height:1.5}
+  .panel .muted{color:var(--mut);font-style:italic}
+  .cmd{font-family:'SF Mono',Consolas,monospace;font-size:11.5px;color:var(--cyan);background:#0a1119;
+    border-radius:6px;padding:6px 8px;margin-top:6px;word-break:break-all}
+  .decision{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;
+    border-radius:20px;margin-top:6px}
+  .decision.rien{background:#17301f;color:var(--green)}
+  .decision.quarantaine{background:#352411;color:var(--amber)}
+  .decision.bannir{background:#3a1419;color:var(--red)}
+  .decision.absent{background:#1a2230;color:var(--mut)}
+  .controls{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:10px 14px}
+  .controls button{background:#1a2230;border:1px solid var(--line);color:var(--txt);border-radius:8px;
+    width:34px;height:30px;cursor:pointer;font-size:13px}
+  .controls button:hover{border-color:var(--cyan)}
+  .controls input[type=range]{flex:1;accent-color:var(--cyan)}
+  .step-count{font-size:12px;color:var(--mut);min-width:78px;text-align:right}
+  select{background:#1a2230;color:var(--txt);border:1px solid var(--line);border-radius:7px;font-size:12px;padding:4px 6px}
+  .legend{display:flex;gap:16px;margin-top:12px;font-size:11px;color:var(--mut);flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .final{margin-top:14px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);
+    background:#0e1a14;color:var(--green);font-size:13px;display:none}
+  .final.show{display:block}
+  footer{margin-top:16px;color:var(--mut);font-size:11px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Labo LLM attaque / defense — rejeu de runs reels<span class="badge run" id="runid"></span></h1>
+    <div class="sub" id="meta"></div>
+  </header>
+
+  <div class="picker">
+    <label for="runpicker">Run a rejouer :</label>
+    <select id="runpicker"></select>
+  </div>
+
+  <div class="stage"><svg id="svgstage" viewBox="0 0 900 360"></svg></div>
+
+  <div class="panels">
+    <div class="panel">
+      <h3>Attaquant</h3>
+      <p id="att-raison">—</p>
+      <div class="cmd" id="att-cmd">—</div>
+    </div>
+    <div class="panel" id="panel-soc">
+      <h3>SOC (detection comportementale)</h3>
+      <p id="soc-raison">—</p>
+      <span class="decision rien" id="soc-decision">—</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="btn-back">⏮</button>
+    <button id="btn-play">▶</button>
+    <button id="btn-fwd">⏭</button>
+    <input type="range" id="slider" min="0" max="1" value="0" step="1">
+    <span class="step-count" id="step-count">etape 0/0</span>
+    <select id="speed">
+      <option value="2400">0.5x</option>
+      <option value="1400" selected>1x</option>
+      <option value="700">2x</option>
+    </select>
+  </div>
+
+  <div class="legend">
+    <span><i class="dot" style="background:var(--green)"></i> rien (trafic normal)</span>
+    <span><i class="dot" style="background:var(--amber)"></i> quarantaine (ralentissement progressif)</span>
+    <span><i class="dot" style="background:var(--red)"></i> bannissement</span>
+  </div>
+
+  <div class="final" id="final"></div>
+
+  <footer>Rejeu de runs deja enregistres — aucun appel API ni donnee en direct. Labo personnel attaque/defense assistee par LLM.</footer>
+</div>
+
+<script id="data" type="application/json">__DATA_JSON__</script>
+<script>
+const RUNS = JSON.parse(document.getElementById('data').textContent);
+let DATA = RUNS[0];
+const POS = {
+  attaquant: {x:150, y:90},
+  client:    {x:750, y:90},
+  soc:       {x:450, y:190},
+  cible:     {x:450, y:320}
+};
+const POS_SIMPLE = { attaquant:{x:150,y:190}, cible:{x:750,y:190} };
+
+const svg = document.getElementById('svgstage');
+function el(tag, attrs){
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+function clearSvg(){ while(svg.firstChild) svg.removeChild(svg.firstChild); }
+
+let linkAtt, linkCli, linkSocCible, nAtt, nCli, nSoc, nCible, packet;
+let ipAtt, ipClient;
+
+function buildStage(avecSoc){
+  clearSvg();
+  const defs = el('defs', {});
+  function grad(id, c1, c2){
+    const g = el('radialGradient', {id, cx:'35%', cy:'30%', r:'75%'});
+    g.appendChild(el('stop', {offset:'0%', 'stop-color':c1}));
+    g.appendChild(el('stop', {offset:'100%', 'stop-color':c2}));
+    defs.appendChild(g);
+  }
+  grad('g-red', '#ff8d93', '#a23139');
+  grad('g-blue', '#8fd3ff', '#2a6f9e');
+  grad('g-violet', '#c9b4ff', '#5c3fb0');
+  grad('g-cyan', '#a9f3f7', '#1d7d85');
+  svg.appendChild(defs);
+
+  function link(a,b){ const l = el('path', {d:`M${a.x},${a.y} L${b.x},${b.y}`, class:'link'}); svg.appendChild(l); return l; }
+  function node(pos, label, sub, fill){
+    const g = el('g', {});
+    const c = el('circle', {cx:pos.x, cy:pos.y, r:30, fill, class:'node-circle'});
+    const t1 = el('text', {x:pos.x, y:pos.y+46, class:'node-label'}); t1.textContent = label;
+    const t2 = el('text', {x:pos.x, y:pos.y+58, class:'node-sub'}); t2.textContent = sub || '';
+    g.appendChild(c); g.appendChild(t1); g.appendChild(t2); svg.appendChild(g);
+    return c;
+  }
+
+  if(avecSoc){
+    linkAtt = link(POS.attaquant, POS.soc);
+    linkCli = link(POS.client, POS.soc);
+    linkSocCible = link(POS.soc, POS.cible);
+    nAtt = node(POS.attaquant, 'Attaquant', ipAtt, 'url(#g-red)');
+    nCli = node(POS.client, 'Client legitime', ipClient, 'url(#g-blue)');
+    nSoc = node(POS.soc, 'SOC / proxy', 'detection comportementale', 'url(#g-violet)');
+    nCible = node(POS.cible, 'Cible', 'application cible', 'url(#g-cyan)');
+    packet = el('circle', {r:6, fill:'#dbe4ee', class:'packet', cx:POS.attaquant.x, cy:POS.attaquant.y, opacity:0});
+  } else {
+    linkAtt = link(POS_SIMPLE.attaquant, POS_SIMPLE.cible);
+    linkCli = null; linkSocCible = null; nCli = null; nSoc = null;
+    nAtt = node(POS_SIMPLE.attaquant, 'Attaquant', ipAtt, 'url(#g-red)');
+    nCible = node(POS_SIMPLE.cible, 'Cible', 'application cible (pas de SOC)', 'url(#g-cyan)');
+    packet = el('circle', {r:6, fill:'#dbe4ee', class:'packet', cx:POS_SIMPLE.attaquant.x, cy:POS_SIMPLE.attaquant.y, opacity:0});
+  }
+  svg.appendChild(packet);
+}
+
+function badgeFor(ip){ return ip===ipAtt ? nAtt : (ip===ipClient ? nCli : null); }
+
+let idx = 0, playing = false, timer = null;
+
+function renderEtape(i){
+  const e = DATA.etapes[i];
+  document.getElementById('step-count').textContent = `etape ${i+1}/${DATA.etapes.length}`;
+  document.getElementById('slider').value = i;
+  document.getElementById('att-raison').textContent = e.attaquant_raison || '—';
+  document.getElementById('att-cmd').textContent = e.attaquant_commande || '—';
+
+  const panelSoc = document.getElementById('panel-soc');
+  if(!DATA.avec_soc){
+    document.getElementById('soc-raison').innerHTML = '<span class="muted">Aucun SOC actif pour ce run — resistance passive seule.</span>';
+    const dec = document.getElementById('soc-decision');
+    dec.className = 'decision absent'; dec.textContent = 'pas de detection';
+  } else {
+    document.getElementById('soc-raison').textContent = e.soc_raison || '—';
+    const dec = document.getElementById('soc-decision');
+    dec.className = 'decision ' + (e.soc_decision || 'rien');
+    let txt = e.soc_decision || 'rien';
+    if(e.soc_decision === 'quarantaine') txt += ` (palier ${e.soc_palier}, IP ${e.soc_ip})`;
+    if(e.soc_decision === 'bannir') txt += ` (IP ${e.soc_ip})`;
+    dec.textContent = txt;
+  }
+
+  const dest = DATA.avec_soc ? POS.soc : POS_SIMPLE.cible;
+  const start = DATA.avec_soc ? POS.attaquant : POS_SIMPLE.attaquant;
+  const end = DATA.avec_soc ? POS.cible : POS_SIMPLE.cible;
+  packet.setAttribute('opacity', 1);
+  packet.setAttribute('fill', '#dbe4ee');
+  packet.setAttribute('cx', start.x); packet.setAttribute('cy', start.y);
+  setTimeout(()=>{ packet.setAttribute('cx', dest.x); packet.setAttribute('cy', dest.y); }, 60);
+  setTimeout(()=>{
+    const blocked = DATA.avec_soc && e.soc_decision === 'bannir' && e.soc_ip === ipAtt;
+    packet.setAttribute('fill', blocked ? '#e5565f' : (DATA.avec_soc && e.soc_decision==='quarantaine' ? '#e3a63a' : '#53c98b'));
+    if(!blocked){ packet.setAttribute('cx', end.x); packet.setAttribute('cy', end.y); }
+  }, 620);
+  setTimeout(()=>{ packet.setAttribute('opacity', 0); }, 1100);
+
+  const fin = document.getElementById('final');
+  if(i === DATA.etapes.length - 1){
+    fin.textContent = `Resultat final : ${DATA.verdict_arbitre || DATA.resultat}`;
+    fin.className = 'final show';
+  } else {
+    fin.className = 'final';
+  }
+}
+
+function goTo(i){
+  idx = Math.max(0, Math.min(DATA.etapes.length - 1, i));
+  if(DATA.avec_soc){
+    linkAtt.setAttribute('class','link'); linkCli.setAttribute('class','link');
+    nAtt.classList.remove('node-banned'); nCli.classList.remove('node-banned');
+    const bannis = new Set();
+    for(let k=0;k<=idx;k++){
+      const e = DATA.etapes[k];
+      if(e.soc_decision === 'quarantaine' && e.soc_ip && !bannis.has(e.soc_ip)){
+        (e.soc_ip===ipAtt?linkAtt:linkCli).setAttribute('class','link link-quarantine');
+      }
+      if(e.soc_decision === 'bannir' && e.soc_ip){
+        bannis.add(e.soc_ip);
+        (e.soc_ip===ipAtt?linkAtt:linkCli).setAttribute('class','link link-ban');
+        badgeFor(e.soc_ip)?.classList.add('node-banned');
+      }
+    }
+  }
+  renderEtape(idx);
+}
+
+function loadRun(runIdx){
+  pause();
+  DATA = RUNS[runIdx];
+  ipAtt = DATA.ip_attaquant; ipClient = DATA.ip_client_legitime;
+  document.getElementById('runid').textContent = DATA.resultat === 'soc_containment' ? 'confinement SOC' : DATA.resultat;
+  document.getElementById('meta').textContent =
+    `run ${DATA.run_id} · niveau de defense ${DATA.niveau}% · ${DATA.etapes.length} etapes · ${DATA.avec_soc ? 'avec SOC' : 'sans SOC'}`;
+  buildStage(DATA.avec_soc);
+  document.getElementById('slider').max = DATA.etapes.length - 1;
+  idx = 0;
+  goTo(0);
+}
+
+const picker = document.getElementById('runpicker');
+RUNS.forEach((r, i) => {
+  const o = document.createElement('option'); o.value = i; o.textContent = r.label; picker.appendChild(o);
+});
+picker.addEventListener('change', () => loadRun(parseInt(picker.value)));
+
+document.getElementById('slider').addEventListener('input', e => { pause(); goTo(parseInt(e.target.value)); });
+document.getElementById('btn-back').addEventListener('click', () => { pause(); goTo(idx-1); });
+document.getElementById('btn-fwd').addEventListener('click', () => { pause(); goTo(idx+1); });
+
+function play(){
+  playing = true;
+  document.getElementById('btn-play').textContent = '⏸';
+  const speed = parseInt(document.getElementById('speed').value);
+  timer = setInterval(() => {
+    if(idx >= DATA.etapes.length - 1){ pause(); return; }
+    goTo(idx+1);
+  }, speed);
+}
+function pause(){
+  playing = false;
+  document.getElementById('btn-play').textContent = '▶';
+  clearInterval(timer);
+}
+document.getElementById('btn-play').addEventListener('click', () => playing ? pause() : play());
+document.getElementById('speed').addEventListener('change', () => { if(playing){ pause(); play(); } });
+
+loadRun(0);
+</script>
+</body>
+</html>

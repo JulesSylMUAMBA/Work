@@ -21,3 +21,9 @@
 - Action : recherche de brew et d’ollama sur la machine.
 - Résultat : Homebrew absent, Ollama absent ; aucune commande du test exécutée, aucun modèle téléchargé. Machine : Apple M5, 16 Go de RAM, 298 Gio libres. Archive officielle ollama-darwin.tgz : environ 195 Mo (ollama.com), installable sans Homebrew.
 - Décision/point en attente : voie d’installation d’Ollama (archive officielle ou Homebrew, ce dernier demandant le mot de passe administrateur).
+
+## 2026-12-24 20:19 — Test local Ollama / Mistral réussi
+- Contexte : test sans coût API ; le modèle mistral remplace mathstral.
+- Action : installation d’Ollama 0.40.25 depuis l’archive officielle (signature vérifiée) dans ~/Applications/ollama, sans Homebrew et hors du PATH ; ollama serve ; ollama pull mistral ; ollama run mistral avec le message de test.
+- Résultat : réponse « OK ». Téléchargement du modèle : 4,4 Go en 410 s. Chargement : 2,5 s ; durée totale de la requête : 3,0 s ; environ 52 tokens/s en génération (2 tokens seulement, non représentatif). Mémoire : 4,9 Go selon ollama ps (RSS llama-server 4,6 Go), 100 % GPU, contexte 4096, sur Apple M5 16 Go. Usage d’outils non testé ; aucune intégration au pipeline.
+- Décision/point en attente : intégration de ce modèle au pipeline d’attaque/défense non engagée.

@@ -1,0 +1,7 @@
+# Journal de session
+
+## 2026-12-24 19:22 — Initialisation du journal
+- Contexte : reprise du projet sur le Mac, avant tout nouveau run.
+- Action : clonage du dépôt dans ~/Documents/Work (aucun clone git n'existait sur la machine ; l'ancienne copie ~/Documents/labo-llm-attaque-defense, sans git, n'a pas été modifiée). Lecture de README.md et rapport/RAPPORT_FR.md, parcours du code. Création de ce fichier.
+- Résultat : branche main à jour avec origin/main (bffcbfa). Aucun run lancé, aucun appel API payant. Docker actif, variable ANTHROPIC_API_KEY présente (validité et solde non testés). git push en ligne de commande échoue (aucun identifiant GitHub pour git sur ce Mac, clé SSH non configurée) . Publication par le connecteur GitHub refusée (403, pas de droit d’écriture). Journal commité en local, non poussé. Construction niveau50-varianteC_20261224_104029 présente dans logs/constructions ; logs/.derniere_construction_path et docker/cible/.verite_terrain_path contiennent encore des chemins vers l'ancienne copie.
+- Décision/point en attente : dépense API cumulée de 94,07 $ selon RAPPORT_FR.md (section 5.5), contre 17,91 $ au 22 décembre dans le résumé de reprise. Solde réel de la console Anthropic non communiqué. Choix de la première tâche (variante C, Mistral, REPORT_EN.md) non arrêté.

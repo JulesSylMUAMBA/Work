@@ -245,7 +245,7 @@ Pour y répondre, un second tirage de vulnérabilités, baptisé **variante B**[
 
 Les résultats obtenus avec ce second tirage ont révélé un écart radical, visible dès la condition la plus simple, sans aucune surveillance active :
 
-| | Sans SOC | Avec SOC v5 |
+| | Sans SOC | Avec SOC |
 | --- | --- | --- |
 | Tirage par défaut | 13/15 succès (87%) | 55,6% succès / 44,4% confinement (estimation poolée sur 45 runs) |
 | **Variante B** | **5/15 succès (33%)** | **1/15 succès (6,7%) / 14/15 confinement (93,3%)** |

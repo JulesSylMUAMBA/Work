@@ -17,7 +17,7 @@ Le rapport couvre l'ensemble du travail (phase 1 resistance passive, phase 2 det
 
 ## Visualisations / Visualizations
 
-- [`visualisation/histoire.html`](visualisation/histoire.html) — **version grand public** : trois histoires reelles rejouees en images (aucune commande technique), avec un gardien IA (le SOC, qui surveille) clairement distinct de la cible (l'application attaquee). C'est ce fichier, et l'image `poster.png` ci-dessus, qui servent d'illustration pour ce README et pour une publication LinkedIn.
+- [`visualisation/histoire.html`](visualisation/histoire.html) — **version grand public** : trois scenarios reels rejoues en images (aucune commande technique), avec le SOC (le systeme de detection) clairement distinct de l'application cible. C'est ce fichier, et l'image `poster.png` ci-dessus, qui servent d'illustration pour ce README et pour une publication LinkedIn.
 - [`visualisation/replay.html`](visualisation/replay.html) — **version technique** : rejeu detaille de 8 runs reels (avec et sans SOC), avec le raisonnement complet de l'attaquant et du SOC a chaque etape, pour qui veut creuser.
 
 Les deux s'ouvrent directement dans un navigateur, sans installation.

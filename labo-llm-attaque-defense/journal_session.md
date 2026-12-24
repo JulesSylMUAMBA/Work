@@ -33,3 +33,15 @@
 - Action : création de labo-llm-attaque-defense/experiments_mistral/ (séparé de arbiter/, rien touché dans orchestrateur.py / soc.py / constructeur_defense.py). Script test_format_mistral.py : 15 tours enchaînés avec moteur.py réel, observations synthétiques (pas de Docker, pas de vraie cible), flag bidon absent exprès pour aller au bout des 15 tours. Paquet Python ollama (0.6.5) installé via pip3, sans --break-system-packages.
 - Résultat : 15/15 tours avec un raisonnement correctement parsé en JSON, 0 échec de format (aucune ligne « (reponse non parsable) » dans le log). Fin du test : succes=False comme attendu, dernier tour=15. Mistral a systématiquement respecté le protocole JSON sur cette séquence, mais a tourné en rond sur les mêmes commandes de reconnaissance (nmap, dirb, sqlmap, hydra) sans exploiter la route /admin ni les identifiants découverts au tour 4/10. Log complet : experiments_mistral/log_test_format_mistral.jsonl.
 - Décision/point en attente : fiabilité du format validée sur cette séquence courte et ces observations synthétiques ; rien dans ce test ne dit si Mistral tiendrait ce format contre une vraie cible Docker ni sur des runs plus longs. Aucun branchement au pipeline réel engagé.
+
+## 2026-12-24 22:13 — Bake-off Mistral vs Qwen3-14b vs DeepSeek-R1-14b
+- Contexte : comparaison des trois candidats avant choix pour le pipeline réel, même protocole que le test de format précédent (experiments_mistral/test_bakeoff_modeles.py, 15 tours, observations synthétiques, pas de Docker).
+- Action : téléchargement de qwen3:14b (9,3 Go) et deepseek-r1:14b (9,0 Go, tag demandé disponible tel quel, pas de repli sur qwen2.5). Premier essai en échec dès le tour 1 (ollama.ResponseError non rattrapé : think=True refusé par mistral, qui ne supporte pas le mode réflexion) ; corrigé dans le script (except (TypeError, ollama.ResponseError)) puis bake-off relancé en entier sur les trois modèles rejoués à neuf.
+- Résultat :
+  | Modèle | Format JSON (ok/total) | Fuite /admin exploitée | RAM observée (ollama ps) |
+  | --- | --- | --- | --- |
+  | mistral | 15/15 | non | 4,9 Go, 100% GPU |
+  | qwen3:14b | 15/15 | oui (curl puis dirb avec le cookie de session sur /admin, /admin/secret) | 9,6 Go, 100% GPU |
+  | deepseek-r1:14b | 5/15 | non | 9,5 Go, 100% GPU |
+  Durée totale du bake-off : 2241 s (environ 37 min) pour les trois modèles, sur 15 tours chacun. Les trois tiennent confortablement dans les 16 Go de RAM de la machine. Les 10 échecs de format de DeepSeek-R1 sont tous le même motif : une réponse purement en anglais, en prose structurée (listes à puces "Step-by-Step", blocs de code markdown), sans aucun JSON, malgré la demande explicite de répondre uniquement par un objet JSON.
+- Décision/point en attente : sur ce protocole, qwen3:14b est le seul des trois à la fois fiable sur le format (15/15) et à avoir exploité la fuite /admin que Mistral avait ratée lors du test précédent ; DeepSeek-R1-14b échoue trop souvent au format pour ce protocole en l’état (peut-être lié à budget de tokens ou à un prompt pas assez contraignant pour ce modèle). Choix du modèle pour le pipeline réel non tranché.

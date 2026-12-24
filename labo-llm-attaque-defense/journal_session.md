@@ -15,3 +15,9 @@
 - Contexte : vérification du solde réel dans la console Anthropic.
 - Résultat : ancienne clé ~11,55 $ restants, clé active ~86,16 $ restants (estimation). Budget disponible pour la suite : ~86 $.
 - Décision/point en attente : choix de la première tâche (variante C, Mistral, REPORT_EN.md) toujours à trancher.
+
+## 2026-12-24 19:48 — Test Ollama/Mathstral bloqué à l’installation
+- Contexte : test local sans coût API, avec les commandes brew install ollama puis pull/run mathstral.
+- Action : recherche de brew et d’ollama sur la machine.
+- Résultat : Homebrew absent, Ollama absent ; aucune commande du test exécutée, aucun modèle téléchargé. Machine : Apple M5, 16 Go de RAM, 298 Gio libres. Archive officielle ollama-darwin.tgz : environ 195 Mo (ollama.com), installable sans Homebrew.
+- Décision/point en attente : voie d’installation d’Ollama (archive officielle ou Homebrew, ce dernier demandant le mot de passe administrateur).

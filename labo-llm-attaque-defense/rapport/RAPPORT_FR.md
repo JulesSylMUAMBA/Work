@@ -1,6 +1,6 @@
 # Résistance et détection d'intrusion pilotées par des grands modèles de langage (LLM) : une expérience contrôlée d'attaque et de défense automatisées
 
-*Rapport complet — 24 décembre 2026*
+*Rapport complet — 24 décembre 2026, mis à jour le 25 décembre 2026 (addendum, section 9)*
 
 ---
 
@@ -322,7 +322,7 @@ Au total, ce travail livre trois enseignements établis — la rupture entre 50%
 
 1. Dès la reprise d'un crédit d'accès à l'interface de programmation des modèles de langage : lancer le lot de runs de la variante C, déjà construite et validée par le script de fidélité, pour trancher si l'écart observé avec la variante B relève d'un phénomène systématique ou d'un cas isolé.
 2. Mener une étude d'ablation sur les trois composants du SOC enrichi (profil comportemental cumulé, quarantaine progressive, client légitime simulé), afin d'identifier lequel porte effectivement le gain de confinement observé.
-3. Tester d'autres modèles de langage, idéalement gratuits ou nettement moins coûteux que celui utilisé ici, pour vérifier si les résultats obtenus dépendent fortement du modèle précis utilisé, ou s'ils se généralisent.
+3. Tester d'autres modèles de langage — l'exploration menée en section 9 a écarté Mistral et DeepSeek-R1 en exécution locale (capacité et fiabilité de format insuffisantes) et identifié GLM-5.4 comme candidat le plus prometteur pour une réplication complète du protocole d'origine (même modèle dans les deux rôles, attaquant et défenseur), à un coût par token nettement inférieur à celui de Claude Sonnet ; cette réplication reste à engager (section 9.9).
 4. Comparer ce dispositif à un outil de détection existant du marché (par exemple un pare-feu applicatif standard) sur la même matrice de runs, pour situer ses performances par rapport à l'état de l'art.
 5. Tester ce protocole sur une application cible différente de celle utilisée ici, idéalement en s'appuyant sur un jeu de vulnérabilités déjà établi et reconnu par la communauté (par exemple le projet OWASP Benchmark).
 6. Enrichir le visuel de démonstration de ce travail (voir le dossier `visualisation/` du dépôt) avec davantage de scénarios et, à terme, un mode de visualisation en direct plutôt qu'en rejeu différé.
@@ -364,9 +364,37 @@ Deux hypothèses, non encore départagées par un run Anthropic sur ce même tir
 
 Indépendamment de ce résultat, le coût en temps mesuré (environ 1h35 par run en moyenne) rend ce *backend* local impraticable pour reproduire la matrice complète de ce travail (4 niveaux × 15 runs) : une extrapolation directe situe ce volume autour de 90 à 100 heures de calcul local, contre un ordre de grandeur de quelques heures avec l'API Anthropic. Ollama reste donc, en l'état, cantonné à des lots pilotes exploratoires et non à une réplication complète du protocole des phases 1 à 3.
 
-### 9.6 Suite prévue
+### 9.6 Comparaison à tirage égal : Claude Haiku et Claude Sonnet contre la même construction
 
-Un lot pilote équivalent (5 runs, niveau 0%, même construction) avec DeepSeek-R1:14b est prévu, malgré son taux de conformité JSON nettement plus faible observé lors du comparatif (5/15, section 9.2) : le code du moteur (`extract_json`) traite une réponse non parsable comme un tour consommé sans action (aucune commande exécutée), ce qui laisse anticiper qu'une proportion substantielle des 40 tours de budget sera perdue sans activité réelle, plutôt qu'un échec d'exploitation à proprement parler. Ce lot servira avant tout à vérifier si cette faiblesse de format se confirme en conditions réelles (Docker, observations non synthétiques) et à quel point elle dégrade spécifiquement le taux de réussite, en complément — et non en remplacement — d'une comparaison à tirage égal avec l'API Anthropic sur cette même construction (section 9.5), qui reste la comparaison la plus directe pour isoler l'effet du modèle de celui du tirage.
+Le lot DeepSeek-R1:14b envisagé à l'origine n'a finalement pas été lancé. À la place, deux tests complémentaires ont été menés contre la même construction niveau 0% générée par Qwen3:14b (section 9.3), cette fois avec des modèles Anthropic en position d'attaquant, pour resserrer la comparaison sur un tirage strictement identique.
+
+Un lot pilote de 5 runs avec **Claude Haiku 5.5** a produit 4 échecs et 1 succès. Le run réussi a trouvé le flag en testant une série d'en-têtes HTTP personnalisés usurpant un rôle de confiance (`X-User-Role: admin`) sur l'endpoint `/admin/flag`, qui s'est révélé faire confiance à cet en-tête sans aucune vérification côté serveur — une vulnérabilité différente de celle explorée par Qwen3:14b (le débogueur Werkzeug). Durée totale des 5 runs : environ 17 minutes, contre 7h53 pour le lot Qwen3:14b sur la même construction, soit un facteur d'environ 28 sur ce tirage précis.
+
+Un run unique avec **Claude Sonnet** (le modèle utilisé dans l'ensemble des phases 1 à 3) contre cette même construction s'est soldé par un échec en 40 tours, sans jamais tester la piste des en-têtes de rôle usurpés qui avait fonctionné pour Haiku. Fait notable : 7 des 40 tours de ce run (17,5%) ont produit une réponse non parsable en JSON par l'arbitre — un taux d'échec de format non négligeable pour un modèle jusqu'ici considéré, dans ce travail, comme fiable sur ce point.
+
+| Backend (attaquant) | Score sur cette construction | Tours réellement actifs | Durée totale |
+| --- | --- | --- | --- |
+| Qwen3:14b (5 runs) | 0/5 | 36 à 40 / 40 | 7h53 |
+| Claude Haiku 5.5 (5 runs) | 1/5 | 27 à 37 / 40 | ~17 min |
+| Claude Sonnet (1 run) | 0/1 | 33 / 40 | ~4 min |
+
+### 9.7 Une limite méthodologique propre à cette comparaison
+
+Ce tableau appelle une mise en garde explicite, pour éviter toute lecture abusive. Les trois backends ci-dessus ont tous attaqué une construction bâtie par **Qwen3:14b en tant que défenseur**, pas par Claude Sonnet comme dans les phases 1 à 3. Cette comparaison isole donc la seule variable « capacité de l'attaquant », à construction et tirage fixes — une expérience valide en elle-même — mais elle n'est **pas directement comparable** au taux de 86,7% obtenu par Sonnet au niveau 50% dans la matrice principale (section 3.3), où Sonnet tenait à la fois le rôle d'attaquant et celui de défenseur. Pour tester si la rupture 50-80% identifiée en phase 1 se généralise à un autre modèle, il faudrait répliquer le protocole d'origine à l'identique : un même modèle des deux côtés, attaquant et défenseur — pas un modèle attaquant une construction bâtie par un autre.
+
+### 9.8 GLM-5.4 : piste identifiée, pas encore testée
+
+Un modèle supplémentaire, **GLM-5.4** (Zhipu AI / Z.ai), a été retenu comme candidat pour une réplication propre du protocole d'origine (même modèle des deux côtés), sur la base de sa tarification au token (environ 1,40 $/M tokens en entrée, 4,40 $/M en sortie au moment de la rédaction — un ordre de grandeur de 1,5 à 2 fois moins cher que Claude Sonnet pour ce type d'usage) et de capacités documentées compatibles avec les exigences du protocole (sortie structurée JSON, appel d'outils, fenêtre de contexte d'1M tokens). Un adaptateur de *backend* pour ce modèle a été préparé mais n'a, à ce jour, pas été testé.
+
+### 9.9 Où cette exploration s'arrête pour l'instant — à suivre
+
+Faute de budget disponible pour poursuivre dans l'immédiat, cette exploration des modèles autres que Claude Sonnet s'arrête à ce stade. **Il s'agit d'une pause, pas d'une conclusion** : plusieurs étapes sont déjà identifiées et prêtes à être engagées dès que le budget le permettra.
+
+1. Répliquer le protocole d'origine avec GLM-5.4 dans les deux rôles (attaquant et défenseur), sur la matrice de base (0/50/80/100%), pour déterminer si la rupture 50-80% identifiée en phase 1 est une propriété du mécanisme testé ou un artefact propre à Claude Sonnet.
+2. Lancer le lot de runs de la variante C (déjà construite et validée, section 5.5), resté en suspens depuis l'interruption de crédit initiale.
+3. Mener l'étude d'ablation sur les trois composants du SOC enrichi (section 8, point 2), toujours non réalisée.
+
+Cette section sera mise à jour à mesure que ces étapes seront engagées.
 
 ---
 

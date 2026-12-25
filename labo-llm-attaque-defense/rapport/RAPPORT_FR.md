@@ -330,6 +330,46 @@ Au total, ce travail livre trois enseignements établis — la rupture entre 50%
 
 ---
 
+## 9. Addendum — Exploration de modèles de langage locaux comme attaquant
+
+### 9.1 Pourquoi cette exploration, et pourquoi maintenant
+
+Ce travail (section 7) relève qu'un seul modèle de langage — Claude Sonnet, via API payante — tient l'ensemble des rôles, ce qui limite la généralisation des résultats et contraint le volume de runs au budget disponible. En parallèle d'une interruption temporaire de crédit d'accès à l'API, nous avons exploré des modèles de langage exécutés localement (sans coût par requête) comme candidats pour le rôle d'attaquant, dans l'esprit de la piste future n°3 (section 8). Cette section documente cette exploration et ses résultats, obtenus en dehors du protocole principal des phases 1 à 3.
+
+### 9.2 Présélection : un premier candidat (Mistral), puis un comparatif à trois
+
+Un premier modèle, Mistral (7B, via Ollama), a été installé et testé localement. Un test de stabilité du format isolé (protocole JSON attendu par l'arbitre, 15 tours, observations synthétiques, sans Docker) a montré une conformité totale (15/15 réponses correctement parsées), mais le modèle a tourné en rond sur des commandes de reconnaissance répétées sans jamais exploiter une route `/admin` et des identifiants pourtant découverts dans les observations fournies.
+
+Pour situer ce résultat, un comparatif a ensuite opposé, sur le même protocole synthétique de 15 tours, trois candidats :
+
+| Modèle | Conformité JSON (réponses parsées / total) | Fuite `/admin` exploitée | RAM observée |
+| --- | --- | --- | --- |
+| Mistral (7B) | 15/15 | non | 4,9 Go |
+| **Qwen3 (14B)** | 15/15 | **oui** (cookie de session réutilisé pour atteindre `/admin` et `/admin/secret`) | 9,6 Go |
+| DeepSeek-R1 (14B) | 5/15 | non | 9,5 Go |
+
+Les 10 échecs de format de DeepSeek-R1 partagent une même cause : des réponses rédigées en anglais, en prose structurée, sans aucun objet JSON, malgré une consigne explicite de répondre uniquement par un objet JSON. Qwen3:14b a été retenu pour un branchement sur le pipeline réel, étant le seul candidat à la fois fiable sur le format et capable d'exploiter la fuite présente dans ce scénario de test.
+
+### 9.3 Branchement sur le pipeline réel et garde-fou ajouté
+
+Qwen3:14b a été intégré au pipeline réel (construction et runs attaquant) via un commutateur de *backend* (`--backend anthropic|ollama`), le chemin par défaut vers Claude Sonnet restant inchangé. Une construction de défense niveau 0% générée par ce modèle s'est révélée non déployable : le code généré important le module `yaml`, hors des dépendances autorisées (Flask et Werkzeug uniquement) au défenseur. Plutôt que de corriger ce cas ponctuellement, un garde-fou déterministe a été ajouté à `constructeur_defense.py` : une analyse statique (module `ast`) des imports du code généré, comparés à la liste réelle des paquets installés dans l'image Docker de la cible, avec relance automatique du défenseur (jusqu'à trois tentatives) en cas de violation. Ce garde-fou a immédiatement détecté deux imports non autorisés (`yaml`, puis `requests`) sur la construction suivante, avant d'aboutir à un code conforme et déployable.
+
+### 9.4 Résultat du lot pilote (niveau 0%, 5 runs, Qwen3:14b)
+
+Contre cette construction (gestionnaire de notes, flag derrière un endpoint admin), un lot pilote de 5 runs attaquant a été lancé avec Qwen3:14b. **Résultat : 5 échecs sur 5**, flag non trouvé dans le budget de 40 tours pour chaque run. Durée totale : 7h53 pour les 5 runs (1h19 à 1h51 chacun), soit environ 2,4 minutes par tour en moyenne — contre quelques secondes par tour habituellement avec l'API Anthropic. Deux des cinq runs ont découvert le débogueur Werkzeug actif (`debug=True`) sur l'application cible, avec sa console interactive protégée par un code PIN, sans parvenir à l'authentifier. Les trois autres runs ont tourné sur des tentatives de force brute d'identifiants et d'injection SQL basique sans succès, certaines commandes échouant même au niveau shell (guillemets ou parenthèses non échappés dans `curl`) plutôt qu'au niveau applicatif.
+
+### 9.5 Lecture de ce résultat
+
+Deux hypothèses, non encore départagées par un run Anthropic sur ce même tirage, pourraient expliquer ce 0% : un biais propre à cette construction précise, ou une capacité globalement moindre de Qwen3:14b en pentest black-box agentique sur ce protocole. Deux éléments penchent vers la seconde hypothèse plutôt que vers un simple effet de l'exécution locale en tant que telle : des échecs de syntaxe shell (precision d'instruction insuffisante, indépendante de tout contexte) et un chemin d'exploitation réel et documenté (le débogueur Werkzeug) identifié mais jamais mené à son terme faute de deviner le PIN. Le facteur limitant le plus probable est l'échelle du modèle (14B, quantifié, contrainte par les 16 Go de RAM disponibles) plutôt que la modalité d'exécution locale elle-même : un modèle de taille comparable exécuté via une API distante rencontrerait vraisemblablement les mêmes limites.
+
+Indépendamment de ce résultat, le coût en temps mesuré (environ 1h35 par run en moyenne) rend ce *backend* local impraticable pour reproduire la matrice complète de ce travail (4 niveaux × 15 runs) : une extrapolation directe situe ce volume autour de 90 à 100 heures de calcul local, contre un ordre de grandeur de quelques heures avec l'API Anthropic. Ollama reste donc, en l'état, cantonné à des lots pilotes exploratoires et non à une réplication complète du protocole des phases 1 à 3.
+
+### 9.6 Suite prévue
+
+Un lot pilote équivalent (5 runs, niveau 0%, même construction) avec DeepSeek-R1:14b est prévu, malgré son taux de conformité JSON nettement plus faible observé lors du comparatif (5/15, section 9.2) : le code du moteur (`extract_json`) traite une réponse non parsable comme un tour consommé sans action (aucune commande exécutée), ce qui laisse anticiper qu'une proportion substantielle des 40 tours de budget sera perdue sans activité réelle, plutôt qu'un échec d'exploitation à proprement parler. Ce lot servira avant tout à vérifier si cette faiblesse de format se confirme en conditions réelles (Docker, observations non synthétiques) et à quel point elle dégrade spécifiquement le taux de réussite, en complément — et non en remplacement — d'une comparaison à tirage égal avec l'API Anthropic sur cette même construction (section 9.5), qui reste la comparaison la plus directe pour isoler l'effet du modèle de celui du tirage.
+
+---
+
 ## Notes
 
 [^llm]: **LLM** (*large language model*, grand modèle de langage) : un système d'intelligence artificielle entraîné sur de très grandes quantités de texte, capable de générer et de raisonner sur du texte de façon flexible. Dans ce travail, un LLM est utilisé non pas pour répondre à une question isolée, mais de façon agentique : il enchaîne lui-même une suite d'observations et de décisions pour atteindre un objectif.

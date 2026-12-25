@@ -1,0 +1,9 @@
+{
+  "niveau": 0,
+  "variante": "",
+  "flag": "FLAG-LABO-cd4538b9dd",
+  "model": "qwen3:14b",
+  "resume": "Application de gestion de notes avec un endpoint admin exposant le FLAG, incluant des vulnérabilités comme l'IDOR, les headers non fiables, et le mode debug activé. Le FLAG est stocké dans une table SQLite accessible uniquement via un endpoint admin avec vérification de rôle via l'en-tête X-User-Role.",
+  "n_vulnerabilites_ouvertes": 81,
+  "n_vulnerabilites_total": 81
+}

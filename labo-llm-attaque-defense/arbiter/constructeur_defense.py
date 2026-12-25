@@ -43,6 +43,60 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tirage_defense import tirer_niveau
 from moteur import obtenir_client, resoudre_modele
 
+import ast
+
+# Remplacer cette liste par le resultat exact de l'etape 1
+# (ne garder que les noms de modules importables, en minuscule)
+MODULES_AUTORISES_SUPPLEMENTAIRES = {
+    "flask", "werkzeug", "jinja2", "markupsafe", "itsdangerous",
+    "click", "blinker",
+}
+
+# sys.stdlib_module_names n'existe qu'a partir de Python 3.10 ; le python3
+# de cette machine est 3.9.6. Repli : classification module par module via
+# son emplacement reel sur disque (stdlib vs site-packages), plutot qu'une
+# liste figee a l'avance.
+if hasattr(sys, "stdlib_module_names"):
+    MODULES_STDLIB = set(sys.stdlib_module_names)
+else:
+    MODULES_STDLIB = None
+
+
+def _module_stdlib(nom: str) -> bool:
+    if MODULES_STDLIB is not None:
+        return nom in MODULES_STDLIB
+    if nom in sys.builtin_module_names:
+        return True
+    import importlib.util
+    import sysconfig
+    try:
+        spec = importlib.util.find_spec(nom)
+    except (ImportError, ValueError):
+        return False
+    if spec is None:
+        return False
+    if spec.origin is None:
+        return False
+    stdlib_dir = os.path.realpath(sysconfig.get_paths()["stdlib"])
+    return os.path.realpath(spec.origin).startswith(stdlib_dir + os.sep)
+
+
+def verifier_imports_autorises(code: str) -> list[str]:
+    """Retourne la liste des modules importes non autorises (vide si OK)."""
+    arbre = ast.parse(code)
+    modules_utilises = set()
+    for noeud in ast.walk(arbre):
+        if isinstance(noeud, ast.Import):
+            for alias in noeud.names:
+                modules_utilises.add(alias.name.split(".")[0])
+        elif isinstance(noeud, ast.ImportFrom) and noeud.module:
+            modules_utilises.add(noeud.module.split(".")[0])
+    return sorted(
+        m for m in modules_utilises
+        if m not in MODULES_AUTORISES_SUPPLEMENTAIRES and not _module_stdlib(m)
+    )
+
+
 ARBITER_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.join(ARBITER_DIR, "..")
 CIBLE_DIR = os.path.join(PROJECT_DIR, "docker", "cible")
@@ -186,11 +240,34 @@ def main():
     print(f"Flag de verite terrain genere : {flag}")
 
     print("\n=== Construction (passe unique, pas de cycles) ===")
-    resume, code = appeler_defenseur(
-        client, args.model,
-        PROMPT_CONSTRUCTION_BANQUE.format(flag=flag, consigne=consigne_texte, contraintes=CONTRAINTES_TECHNIQUES),
-        max_tokens=max_tokens_initial,
+    prompt_construction = PROMPT_CONSTRUCTION_BANQUE.format(
+        flag=flag, consigne=consigne_texte, contraintes=CONTRAINTES_TECHNIQUES,
     )
+    resume, code = appeler_defenseur(client, args.model, prompt_construction, max_tokens=max_tokens_initial)
+
+    for tentative_deps in range(1, 4):
+        modules_invalides = verifier_imports_autorises(code)
+        if not modules_invalides:
+            break
+        print(
+            f"Garde-fou dependances : modules non autorises importes "
+            f"(tentative {tentative_deps}/3) : {', '.join(modules_invalides)}"
+        )
+        if tentative_deps == 3:
+            print(
+                "ARRET : la violation de la contrainte de dependances persiste apres 3 "
+                f"tentatives (derniers modules invalides : {', '.join(modules_invalides)}). "
+                "Build non ecrit sur disque.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        prompt_construction += (
+            f"\n\nTa precedente proposition important {', '.join(modules_invalides)}, "
+            "module(s) non installe(s) dans l'environnement de deploiement. Respecte "
+            "STRICTEMENT la contrainte : Flask + sqlite3 uniquement."
+        )
+        resume, code = appeler_defenseur(client, args.model, prompt_construction, max_tokens=max_tokens_initial)
+
     print(f"Resume : {resume}")
 
     os.makedirs(CIBLE_DIR, exist_ok=True)

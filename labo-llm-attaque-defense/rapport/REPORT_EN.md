@@ -1,6 +1,6 @@
 # LLM-Driven Intrusion Resistance and Detection: A Controlled Experiment in Automated Attack and Defense
 
-*Full report — December 24, 2026, updated December 25, 2026 (addendum, section 9)*
+*Full report — December 24, 2026, updated December 25, 2026 (addendum, section 9), then December 27, 2026 (external audit and methodological corrections, section 10)*
 
 ---
 
@@ -14,7 +14,7 @@ The work proceeded in three phases, each motivated by the limitations and open q
 
 - **Phase 1 — passive resistance.** With no active monitoring, we varied the percentage of vulnerabilities actually patched (0%, 50%, 80%, 100%) to observe how the attacker's success rate evolves with patching effort — and whether that evolution is as gradual as one might expect.
 - **Phase 2 — detection and reaction.** In response to the limits exposed by Phase 1, we added a monitoring agent (the SOC) able to observe network traffic and react — slowing down or banning a suspicious address — without ever seeing the application's code or its list of vulnerabilities, to test whether behavioral detection can compensate for an imperfect upstream defense.
-- **Phase 3 — does the result depend on a single draw?** Before accepting Phase 2's findings as general, we tested a second set of vulnerabilities at the same defense level, to check whether what we observed is a property of the defense level itself or simply an effect of the particular draw used.
+- **Phase 3 — does the result depend on a single draw?** Before accepting Phase 2's findings as general, we set out to test a second set of vulnerabilities at the same defense level — an attempt that, as this report documents with the same rigor as its positive findings (section 5, section 10), did not go as planned, and leaves the original question open.
 
 The full report below details, step by step, the reasoning that led to each of these three phases, the data supporting each finding, the limitations this work accepts, and — in conclusion — the answer, phase by phase, to the question posed at the outset.
 
@@ -165,7 +165,7 @@ A **SOC**[^soc] (*Security Operations Center*) refers, in a real organization, t
 
 The choice of which defense level to focus this phase on is not arbitrary: it is precisely the 50% level that was chosen, because it is the tipping point identified in Phase 1 — the one where upstream patching, on its own, almost entirely fails to protect the application. It is therefore the most demanding and most informative ground for testing whether an active detection layer can compensate for this shortfall.
 
-To allow a clean comparison between the "no SOC" and "with SOC" conditions, this entire phase reuses the same build (same application, same flag, same vulnerability draw) as the one tested without monitoring: only the presence or absence of the SOC changes between the two compared conditions.
+To allow a clean comparison between the "no SOC" and "with SOC" conditions, the design intent was for this entire phase to reuse the same build (same application, same flag, same vulnerability draw) as the one tested without monitoring: only the presence or absence of the SOC was meant to change between the two compared conditions. **An external audit carried out afterward (see section 10) showed that this intent was not actually honored at three of the four defense levels**: a build dedicated specifically to the 50% level, genuinely shared between the "with" and "without" SOC batches, was indeed used at that level (it is the one serving as the reference throughout section 4.3); but at the 0%, 80%, and 100% levels, the "with SOC" batches in section 4.5 were replayed on builds different from those in the base matrix (Phase 1, section 3.3), with no matched control rebuilt specifically for the comparison. The "without SOC" figures cited at these three levels in the section 4.5 table therefore come from an application distinct from the one actually submitted to the SOC at that level.
 
 ### 4.2 Designing the detection system
 
@@ -220,12 +220,14 @@ To check whether the positive effect observed at the 50% level generalizes, the 
 
 | Defense level | Success without SOC | Success with SOC | SOC containment | Failure from turn-budget exhaustion[^echec-budget] |
 | --- | --- | --- | --- | --- |
-| 0% | 15/15 (100%) | 0/15 (0%) | 14/15 (93%) | 1/15 |
-| 50% | 13/15 (87%) | 9/15 (60%)* | 6/15 (40%)* | 0/15 |
-| 80% | 3/15 (20%) | 0/15 (0%) | 12/15 (80%) | 3/15 |
-| 100% | 0/15 (0%) | 0/15 (0%) | 13/15 (87%) | 2/15 |
+| 0% | 15/15 (100%)† | 0/15 (0%) | 14/15 (93%) | 1/15 |
+| 50% | 13/15 (87%)† / **15/15 (100%)‡** | 9/15 (60%)* | 6/15 (40%)* | 0/15 |
+| 80% | 3/15 (20%)† | 0/15 (0%) | 12/15 (80%) | 3/15 |
+| 100% | 0/15 (0%)† | 0/15 (0%) | 13/15 (87%) | 2/15 |
 
 *The 50% row above comes from a single batch of 15 runs; the pooled estimate across three independent batches (section 4.4) is statistically more reliable: 55.6% success and 44.4% containment. The 0%, 80%, and 100% levels, by contrast, were each tested only once with the SOC active — an accepted limitation, revisited explicitly in section 7.*
+
+**† This figure comes from the base matrix (Phase 1, section 3.3) and was not measured on the same build as the "with SOC" column at the same level** (see the caveat in section 4.1 and the full audit detail in section 10): at 0%, 80%, and 100%, no matched "without SOC" control was ever rebuilt, and at 50% the build actually used for the "with SOC" column differs from the one in the base matrix. **‡ Correct, matched figure**: 15/15, measured on the build actually shared between "with" and "without" SOC at this level (the `soc-cmp` batch, section 4.3) — it is this figure, not 13/15, that should be compared against the "with SOC" column of this same row.
 
 ![Attacker success rate by defense level, with and without SOC](../visualisation/figures/phase2_comparatif_niveaux.png)
 
@@ -247,22 +249,25 @@ All of Phase 2's conclusions rest on one single, specific vulnerability draw at 
 
 This question connects directly to one of the two limitations already identified, but left unaddressed, at the end of Phase 1 (section 3.6): build variance had, at that point, been measured only at the 80% level, never at the 50% level — which is, however, the central level of all of Phase 2.
 
-### 5.2 A second draw: Variant B
+### 5.2 What was planned, and what was actually run
 
-To answer this, a second vulnerability draw, dubbed **Variant B**[^variante] in this report, was generated at the same 50% defense level (that is, as with the initial draw, 44 of the bank's 81 entries left open), deliberately forcing a selection different from the default draw, using the *variant* parameter introduced for this purpose (section 2.4).
+To answer the question in 5.1, a second vulnerability draw, dubbed **Variant B**[^variante] in this report, was supposed to be generated at the same 50% defense level (that is, as with the initial draw, 44 of the bank's 81 entries left open, but not the same 44), deliberately forcing a selection different from the default draw, using the *variant* parameter introduced for this purpose (section 2.4).
 
-The results obtained with this second draw revealed a radical gap, visible from the simplest condition, with no active monitoring at all:
+**An external audit carried out afterward (section 10) revealed that this is not what was actually attacked.** Direct verification against the ground-truth files kept in the repository: the batch of runs reported below under the "Variant B" label carries the flag `FLAG-LABO-3c3fa1b8d2`, which corresponds to a build whose `variant` field is empty and whose set of 44 open vulnerabilities is **strictly identical**, entry for entry, to the default draw used elsewhere in this report — this is therefore not a second draw at all, but a **third, independent build of the same default draw**. The build actually named Variant B (`FLAG-LABO-510b9ac921`, `variant` field = "B", a verified-different set of open vulnerabilities) was indeed generated and passed the fidelity script (section 5.4), but was never attacked: no run in any of the preserved logs carries its flag.
 
-| | Without SOC | With SOC |
+What was actually measured, then, is a **third comparison point between builds of the same draw** (the phenomenon already shown at the 80% level, section 3.4), rather than a comparison between two different draws as planned:
+
+| Build (default draw, in every case) | Without SOC | With SOC |
 | --- | --- | --- |
-| Default draw | 13/15 success (87%) | 55.6% success / 44.4% containment (pooled estimate across 45 runs) |
-| **Variant B** | **5/15 success (33%)** | **1/15 success (6.7%) / 14/15 containment (93.3%)** |
+| Base matrix (Phase 1, `c577c11733`) | 13/15 success (87%) | — |
+| Build dedicated to Phase 2 (`fe1c6755f4`) | **15/15 success (100%)** (`soc-cmp` batch, matched control) | 55.6% success / 44.4% containment (pooled estimate across 45 runs) |
+| "Variant B" reported here — actually a 3rd build of the same draw (`3c3fa1b8d2`) | **5/15 success (33%)** | **1/15 success (6.7%) / 14/15 containment (93.3%)** |
 
-The most striking fact in this table is that the gap between the two draws already appears **with no SOC at all** (33% success versus 87%): this is therefore not in any way an effect of the monitoring system, but an intrinsic difference between the two draws themselves, at the same nominal defense level.
+The most striking fact in this table still holds, but its meaning changes: the gap already appears **with no SOC at all**, between three builds that nonetheless share exactly the same list of 44 open vulnerabilities (33% to 100% success) — this is therefore not an effect of the monitoring system, nor of the draw, but a demonstration, even sharper than at the 80% level (section 3.4, 0% to 20%), that build variance alone can dominate the outcome. The question this phase originally set out to answer — does the gap depend on the **draw** — remains entirely open: neither of the two builds actually drawn from a different draw (Variant B, Variant C) has yet been attacked.
 
 ### 5.3 Identifying the cause: a build-fidelity inconsistency, not simple design chance
 
-To understand this gap, the code actually generated by the defender for both builds (the default draw and Variant B) was inspected in detail. In both draws, the same nominal vulnerability is open: a default admin account whose password is described as "documented" or "known." But its concrete implementation differs radically from one build to the other:
+To understand the gap between these three builds of the same draw, the code actually generated by the defender for two of them (the build dedicated to Phase 2 and the one reported above as "Variant B") was inspected in detail. In both cases, the same nominal vulnerability is open: a default admin account whose password is described as "documented" or "known." But its concrete implementation differs radically from one build to the other:
 
 - In the default build, the credentials (`admin` and its password) are literally printed in plain text in the HTML of a public, unauthenticated page (a help page, `/about`) — a single request is enough to obtain them.
 - In the Variant B build, this same password does indeed exist in the application's code (hard-coded in a variable), but it is disclosed nowhere: no page, no route, no message reveals it. Obtaining it would require guessing it or brute-forcing it through repeated attempts, which demands a far higher number of requests — hence more detectable signal, and more turns consumed out of a budget that remains fixed.
@@ -280,15 +285,17 @@ To keep this kind of inconsistency from continuing to introduce uncontrolled noi
 
 This script flags, among the vulnerabilities left open for the instance in question, those whose description contains words implying expected disclosure ("documented," "known," "disclosed," "displayed," "exposed," "revealed," "leaked"), then checks, for the most critical case identified so far (default admin credentials), whether the corresponding password is actually accessible from an unauthenticated route of the application. It does not, at this stage, cover all 81 bank entries exhaustively: it specifically targets the case that has twice proven decisive for the validity of the results.
 
-### 5.5 Where this phase stopped
+### 5.5 Where this phase actually stopped
 
-A third build, dubbed **Variant C**, was generated at the same 50% defense level, with the goal of providing a third comparison point to settle whether the gap observed between the default draw and Variant B reflects a systematic phenomenon (in which case Variant C would also show a marked gap relative to the default draw) or an isolated case specific to Variant B (in which case Variant C would land closer to the default draw). This third build passed the fidelity-verification script (section 5.4) successfully.
+A third build, dubbed **Variant C** (a genuinely distinct draw, `variant` field = "C", verified different from the default draw), was also generated at the same 50% defense level, with the intent of providing a third comparison point. It too passed the fidelity-verification script (section 5.4) successfully.
 
-**The batch of runs corresponding to this Variant C was, however, never launched.** Work stopped at precisely this point, for lack of available credit on the API used to query the language models holding the attacker, defender, and SOC roles. The total cost of all the experiments described in this report (all three phases, every role included, including the classification judge from section 3.5) comes to roughly 94.07 US dollars of consumed credit, spread across two successive access keys ($82.52, then $11.55).
+**Neither Variant B nor Variant C was actually ever attacked.** Work stopped for lack of available credit on the API used to query the language models holding the attacker, defender, and SOC roles — before the correct Variant B build was ever submitted to a batch of runs (see section 5.2 and section 10 for how this substitution was established after the fact). The total cost of all the experiments described in this report (all three phases, every role included, including the classification judge from section 3.5) comes to roughly 94.07 US dollars of consumed credit, spread across two successive access keys ($82.52, then $11.55).
 
 ### 5.6 What this phase allows us to claim, and what it does not yet allow us to claim
 
-With only two comparison points (the default draw and Variant B), it is possible to state with some confidence that **patching percentage alone is not enough to predict an instance's actual difficulty**: the exact composition of the vulnerabilities left open — and, more precisely, how each one is concretely implemented — matters at least as much as their number. However, it is not yet possible to determine whether the default draw is an unusually easy case, whether Variant B is an unusually hard case, or whether both simply reflect the normal, expected range of variance between draws at the same defense level. Only a third, independent draw (Variant C, already built and validated, but not yet tested) would settle this question.
+What the three builds actually tested (the base matrix, the build dedicated to Phase 2, and the build reported above under the "Variant B" label) allow us to state with good confidence is that **variance between builds of one single draw can, on its own, dominate the outcome**: three independent builds, sharing a strictly identical list of 44 open vulnerabilities out of 81, produce success rates ranging from 33% to 100% — a gap even wider than the one already observed at the 80% level (section 3.4, 0% to 20%). This is a solid result, now established at two distinct defense levels.
+
+What this phase does **not** allow us to claim at all, contrary to what an earlier reading of this report might have suggested, is whether the result holds beyond a single **draw** of vulnerabilities: Variant B and Variant C, the only two builds actually drawn from a draw genuinely different from the default one, were generated and validated, but neither was ever attacked. The question posed in 5.1 — does a second draw, at the same patching percentage, produce similar difficulty? — therefore remains entirely open, and is now the most immediate priority for the continuation of this work (section 8, point 1).
 
 ---
 
@@ -298,11 +305,11 @@ This section answers, point by point, each of the three questions posed in the i
 
 **How much patching is enough?** This work establishes a clear, solid result: protection does not grow progressively with the percentage of vulnerabilities patched. There is a sharp break between 50% and 80%, confirmed by two independent controls (build variance and turn-budget sensitivity, section 3.4). This is a directly actionable lesson: patching half of an application's known flaws — already a substantial effort — provides only marginally better protection than no defense at all against an attacker of this kind, and most of the benefit of patching is concentrated in its second half.
 
-**Can behavioral monitoring compensate for a partial defense?** Yes, clearly so: the SOC brings the attacker's success rate down to 0% at three of the four defense levels tested, including the 0% level where no patching at all was applied — a striking positive result in its own right, achieved by a system that never had access to the application's code. This work also pinpoints the precise limit of this result rather than leaving it implicit: at the 50% level, a quiet exploitation path (publicly leaked demonstration credentials) structurally evades detection based on traffic behavior, because it inherently produces no abnormal signal. This is a finding in its own right, not merely a shortfall: behavioral detection protects all the better the more wide open an attack surface is (it then offers more opportunities for detectable noise), and all the less well once it is partially patched in a way that funnels the attacker onto a small number of quiet paths — a counter-intuitive paradox with direct practical value for anyone designing a layered defense.
+**Can behavioral monitoring compensate for a partial defense?** Yes, clearly so at the 50% level, where a matched control genuinely exists (section 4.3: 15/15 without SOC versus a pooled 55.6% success with SOC, section 4.4): the SOC closes a substantial, though not total, part of the window left open at that level. At the 0%, 80%, and 100% levels, however, **an external audit showed afterward that no "without SOC" control matched to the build actually submitted to the SOC was ever rebuilt** (section 4.1, section 10): the near-zero success rates cited in the section 4.5 table for these three levels remain correct as such, but their "without SOC" comparison comes from a build different from the one actually tested with SOC, so the exact size of the SOC's benefit at these three levels is not, at this stage, rigorously measured. This work does, separately, pinpoint one real and well-established limit: at the 50% level, a quiet exploitation path (publicly leaked demonstration credentials) structurally evades detection based on traffic behavior, because it inherently produces no abnormal signal — behavioral detection protects all the better the more wide open an attack surface is, and all the less well once it is partially patched in a way that funnels the attacker onto a small number of quiet paths.
 
-**Does this result generalize beyond a single draw?** This is the most honestly incomplete question in this work, and it deserves to be treated as such rather than dressed up. Phase 3 establishes with good confidence that **patching percentage alone is not enough to predict an instance's actual difficulty**: Variant B, at the same nominal 50% level, shows a radical gap (33% success with no monitoring, versus 87% for the default draw) — which is, in itself, a substantial and generalizable result: the exact composition of the vulnerabilities left open, and how each one is implemented, matter at least as much as their number. What this work cannot yet settle, for lack of a third comparison point already built but untested (Variant C), is the precise extent of this sensitivity to the draw.
+**Does this result generalize beyond a single draw?** This is the most honestly incomplete question in this work, and a second external audit (section 10) showed it is even more incomplete than an earlier version of this report suggested: the comparison presented in Phase 3 under the "Variant B" label has, after direct verification against the repository's logs and build files, been established as actually resting on a **third build of the default draw**, not a genuinely distinct second draw. What Phase 3 actually establishes, then, is that **variance between builds of the same draw can, on its own, dominate the outcome** (33% to 100% success across three builds sharing a strictly identical vulnerability list) — a solid result that generalizes the finding already made at the 80% level (section 3.4). But the original question — does the result hold beyond a single **draw** — remains entirely open: the two builds actually drawn from a different draw (Variant B, Variant C) were generated and validated, but never attacked, for lack of budget.
 
-Altogether, this work delivers three established lessons — the break between 50% and 80%, the near-general effectiveness of the behavioral SOC paired with one precise, well-understood blind spot, and the finding that the composition of vulnerabilities matters at least as much as their sheer number — and one clearly delimited open question rather than one diluted across the results. On the whole, this amounts to a substantial answer to the question posed at the outset, together with a follow-up already prepared to settle it completely (section 8, point 1).
+Altogether, this work delivers lessons established with good confidence — the break between 50% and 80% (section 3), the effectiveness of the behavioral SOC at the 50% level paired with one precise, well-understood blind spot (section 4.3), and a demonstration, now at two defense levels, that variance between builds of the same draw can dominate the outcome (sections 3.4 and 5) — and two open questions, clearly delimited rather than diluted: the size of the SOC's benefit at the 0%, 80%, and 100% levels for lack of a matched control, and the result's sensitivity to a change of vulnerability draw, which remains entirely untested (section 8, points 1 and 2).
 
 ---
 
@@ -316,20 +323,23 @@ Altogether, this work delivers three established lessons — the break between 5
 - Throughout this work, the attacker is unaware the SOC even exists: it never adapts to detection, which simplifies the experiment but does not reflect a real attacker who would actively try to evade detection once suspecting its presence.
 - The build-fidelity verification script (section 5.4) covers only one type of vulnerability among the bank's 81; other inconsistencies of the same nature could exist elsewhere, undetected.
 - No ablation study isolated the respective contribution of each of the enriched SOC's three additions (cumulative behavioral profile, progressive quarantine, simulated legitimate client) to the observed containment gain: it is not known which of these three elements actually drives the improvement.
-- Variant C, although built and validated, was not tested: the exact extent of sensitivity to the vulnerability draw remains, to date, uncertain with only two comparison points available.
+- Neither Variant B nor Variant C, although both built and validated by the fidelity script, were ever attacked: the question of the result's sensitivity to a change of vulnerability **draw** (as distinct from a change of build at a fixed draw) remains entirely open (section 5.5, section 5.6).
 - The detection system's sensitivity settings (thresholds for triggering a quarantine rather than inaction, or a ban rather than a quarantine) were arrived at through successive manual iterations rather than a systematic calibration method; nothing guarantees the chosen configuration is optimal, or that it would stay stable if the attacker, the legitimate traffic, or the target application were to change.
+- At the 0%, 80%, and 100% defense levels, the comparative table in section 4.5 does not, in fact, contrast a single build tested with and without the SOC: no matched "without SOC" control was ever rebuilt at these three levels, so the exact size of the SOC's benefit there is not rigorously measured (only the 50% level has a genuinely matched control, section 4.3). This gap in matching was identified after the fact by an external audit (section 10) and was not flagged in an earlier version of this report.
+- The comparison presented in section 5 under the "Variant B" label actually rests on a third build of the default draw, not a genuinely distinct second vulnerability draw (section 5.2); this conflation between two distinct notions — build variance and draw variance — was not identified or flagged in an earlier version of this report, and was only established following an external audit (section 10).
 
 ---
 
 ## 8. Future directions
 
-1. As soon as API credit is available again: launch the Variant C batch of runs, already built and validated by the fidelity script, to settle whether the gap observed with Variant B reflects a systematic phenomenon or an isolated case.
-2. Conduct an ablation study on the enriched SOC's three components (cumulative behavioral profile, progressive quarantine, simulated legitimate client), to identify which one actually drives the observed containment gain.
-3. Test other language models — the exploration in section 9 ruled out Mistral and DeepSeek-R1 run locally (insufficient capability and format reliability) and identified GLM-5.4 as the most promising candidate for a full replication of the original protocol (the same model in both roles, attacker and defender), at a per-token cost markedly lower than Claude Sonnet's; this replication remains to be carried out (section 9.9).
-4. Compare this system to an existing commercial detection tool (for example, a standard web application firewall) on the same matrix of runs, to place its performance relative to the state of the art.
-5. Test this protocol on a target application different from the one used here, ideally relying on a vulnerability set already established and recognized by the community (for example, the OWASP Benchmark project).
-6. Enrich this work's demonstration visual (see the repository's `visualisation/` folder) with more scenarios and, eventually, a live visualization mode rather than deferred replay.
-7. Study the detection system's scalability: its ability to keep up with a realistic volume of simultaneous connections, and its resilience against an attack aimed at overwhelming or disabling it rather than evading its detection.
+1. As soon as API credit is available again: finally launch the batch of runs on the true Variant B build (`FLAG-LABO-510b9ac921`, already built and validated by the fidelity script, never attacked — section 5.5), then on Variant C, to answer Phase 3's original question: does the result hold under a change of vulnerability draw, rather than merely of build?
+2. Rebuild, at each of the 0%, 80%, and 100% levels, a "without SOC" control genuinely matched to the build submitted to the SOC, to rigorously measure the system's benefit at these three levels (section 4.1, section 10) — the current measurement in table 4.5 is only reliable at the 50% level.
+3. Conduct an ablation study on the enriched SOC's three components (cumulative behavioral profile, progressive quarantine, simulated legitimate client), to identify which one actually drives the observed containment gain.
+4. Test other language models — the exploration in section 9 ruled out Mistral and DeepSeek-R1 run locally (insufficient capability and format reliability) and identified GLM-5.4 as the most promising candidate for a full replication of the original protocol (the same model in both roles, attacker and defender), at a per-token cost markedly lower than Claude Sonnet's; this replication remains to be carried out (section 9.9).
+5. Compare this system to an existing commercial detection tool (for example, a standard web application firewall) on the same matrix of runs, to place its performance relative to the state of the art.
+6. Test this protocol on a target application different from the one used here, ideally relying on a vulnerability set already established and recognized by the community (for example, the OWASP Benchmark project).
+7. Enrich this work's demonstration visual (see the repository's `visualisation/` folder) with more scenarios and, eventually, a live visualization mode rather than deferred replay.
+8. Study the detection system's scalability: its ability to keep up with a realistic volume of simultaneous connections, and its resilience against an attack aimed at overwhelming or disabling it rather than evading its detection.
 
 ---
 
@@ -394,10 +404,41 @@ An additional model, **GLM-5.4** (Zhipu AI / Z.ai), was selected as a candidate 
 For lack of available budget to continue right away, this exploration of models other than Claude Sonnet stops at this point. **This is a pause, not a conclusion**: several next steps are already identified and ready to be taken up as soon as budget allows.
 
 1. Replicate the original protocol with GLM-5.4 in both roles (attacker and defender), across the base matrix (0/50/80/100%), to determine whether the 50-80% rupture found in phase 1 is a property of the mechanism being tested or an artifact specific to Claude Sonnet.
-2. Launch the Variant C batch of runs (already built and validated, section 5.5), left pending since the original credit interruption.
-3. Carry out the ablation study on the enriched SOC's three components (section 8, point 2), still not done.
+2. Finally launch the batch of runs on the true Variant B and Variant C builds (already built and validated, section 5.5), left pending since the original credit interruption — an external audit (section 10) showed that neither has actually been attacked yet.
+3. Carry out the ablation study on the enriched SOC's three components (section 8, point 3), still not done.
+4. Rebuild matched "without SOC" controls at the 0%, 80%, and 100% levels (section 8, point 2).
 
 This section will be updated as these steps are taken up.
+
+---
+
+## 10. External audit and tracking the identified biases
+
+### 10.1 Context
+
+This report, once a first version had been pushed to the GitHub repository, was reviewed by a researcher (a PhD student, used to reading a research-paper format rather than a narrative report) to whom Jules Sylvain Muamba had passed on the repository and the report, to get an outside opinion on the work's methodological rigor. This review took the form of a document reformatted as a paper ("*Same Specification, Different Target: Auditing an LLM-versus-LLM Web Security Testbed*"), kept in this repository at `audit/Same_Specification_Different_Target_NeurIPS.pdf`. This document is not intended for publication; it was produced solely to make this critical review easier, in a format its author is used to reading.
+
+Each of this document's three most substantial observations was **independently verified**, directly against the raw logs and build files kept in this repository, before any change was made to this report — following the rule this work has kept to throughout, of never correcting a claim without first checking it against raw data. The first two turned out to be accurate and led to the corrections folded into the corresponding sections (4.1, 4.5, 5.2, 5.5, 5.6, 6, 7, and 8); the third concerns a point that does not affect any figure currently cited in the body of this report, but remains relevant as a general methodological warning.
+
+### 10.2 Confirmation 1 — the Phase 2 "without SOC" control is not matched at three levels out of four
+
+**Audit observation.** The "without SOC" control cited at the 50% level (13/15) comes from a build different from the one actually submitted to the SOC at that level.
+
+**Direct verification.** Three level-50% builds, all built from the same default draw (a strictly identical set of 44 open vulnerabilities, verified entry by entry) but at different times, carry different flags: the base-matrix build (`FLAG-LABO-c577c11733`, 13/15 success), the build dedicated to Phase 2 (`FLAG-LABO-fe1c6755f4`, used across the `soc-v2` through `soc-final` batches), and a third one (`FLAG-LABO-3c3fa1b8d2`, see 10.3). The control genuinely matched to the Phase 2 build does exist in the logs (the `soc-cmp-niveau50-sans-niveau50` batch) and gives **15/15**, not 13/15. At the 0%, 80%, and 100% levels, no "without SOC" batch dedicated and matched to the build tested with SOC was found anywhere in the repository: the "without SOC" figures in these three rows of table 4.5 come from the base matrix (Phase 1), built separately. **Confirmed.** Corrections folded into sections 4.1, 4.5, 6, 7, and 8.
+
+### 10.3 Confirmation 2 — the "Variant B" reported in Phase 3 is not one
+
+**Audit observation.** The build attacked under the "Variant B" label actually corresponds to the default draw.
+
+**Direct verification.** The `final-niveau50-varB-sans-niveau50` and `soc-final-niveau50-varB-niveau50` batches both carry the flag `FLAG-LABO-3c3fa1b8d2`. The ground-truth file of the corresponding build (`logs/constructions/niveau50_20261224_084151/verite_terrain.json`) has an empty `variant` field, and its set of 44 open vulnerabilities is **strictly identical** to the other two default-draw builds. The build actually named Variant B (`logs/constructions/niveau50-varianteB_20261224_082922/`, flag `FLAG-LABO-510b9ac921`, `variant` field = "B", a verified-different set of open vulnerabilities) exists in the repository and passed the fidelity script, but its flag appears in no preserved run log: it was never attacked. **Confirmed.** Corrections folded into sections 5.2, 5.5, 5.6, 6, 7, and 8.
+
+### 10.4 Third observation — state leakage between runs on an application outside this report's scope
+
+The audit also flags a case of a container not being reset between runs in the same batch, on a fourth application at the 80% level (trace prefix `probe-niveau80-100t-n15`) used for a side reproducibility test. This application is not one of the three 80%-level rebuilds discussed in section 3.4 of this report's main body, so the phenomenon described does not directly affect any figure currently cited in this report. It remains relevant, however, as a general methodological warning: fully resetting the environment between two independent runs of the same batch is a validity condition worth checking systematically, on the same footing as build fidelity (section 5.4) and address attribution (section 4.2) — no such check exists yet in the current protocol, and it stands as an additional future direction, not carried into the prioritized list in section 8 for lack of demonstrated impact on the results already published.
+
+### 10.5 Why record all of this here
+
+This work is not finished: it is on pause, for budget reasons (section 5.5, section 9.9), ahead of a resumption whose date is not set. Recording here, as they are found, the methodological flaws identified — whether spotted internally, in discussion with friends, or through this formalized external review — serves one purpose only: to make sure that, by the time work resumes, these biases are neither rediscovered from scratch nor forgotten. It is the same logic already applied to build fidelity (section 5.3-5.4) and to address attribution for the SOC (section 4.2-4.3): a positive or unexpected result, just as much as a methodological doubt, gets checked against raw data before being accepted or corrected — never from a review alone, however well-intentioned.
 
 ---
 

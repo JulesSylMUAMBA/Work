@@ -15,6 +15,12 @@ Le rapport couvre l'ensemble du travail (phase 1 resistance passive, phase 2 det
 
 *The report covers the full project (phase 1 passive resistance, phase 2 detection/SOC, phase 3 sensitivity to the vulnerability draw), with a glossary up front, every decision explained in context, and an explicit answer to the original question.*
 
+## Carnet de bord personnel / Personal notebook
+
+[`carnet/CARNET_DE_BORD.md`](carnet/CARNET_DE_BORD.md) : mon propre journal de bord sur ce projet (francais uniquement), ecrit a la premiere personne pour moi-meme, pas pour un lecteur exterieur. Le cheminement, les impasses, les decisions et les prochaines etapes, pour pouvoir reprendre ce projet sans avoir a tout reconstruire de memoire.
+
+*My own first-person notebook on this project (French only), written for myself rather than an outside reader: the reasoning path, dead ends, decisions, and next steps, so I can resume this project without having to rebuild everything from memory.*
+
 ## Visualisations / Visualizations
 
 - [`visualisation/histoire.html`](visualisation/histoire.html) — **version grand public** : trois scenarios reels rejoues en images (aucune commande technique), avec le SOC (le systeme de detection) clairement distinct de l'application cible. C'est ce fichier, et l'image `poster.png` ci-dessus, qui servent d'illustration pour ce README et pour une publication LinkedIn.
